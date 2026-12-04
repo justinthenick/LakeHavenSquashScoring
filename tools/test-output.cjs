@@ -44,3 +44,14 @@ test('duplicate finder suggests the legacy P#### id as the one to keep',()=>{con
 test('merge refuses a duplicate list containing the preferred player',()=>{assert.throws(()=>c.previewPlayerMerge_('P1',['P1']),/cannot also be a duplicate/);assert.throws(()=>c.mergePlayers_('P1',[]),/at least one/);});
 test('warm-up setting: default 3 minutes, 0 disables, bad lengths refused',()=>{c.sbGet_=()=>({ok:true,data:[]});assert.equal(c.compWarmupSeconds_('T'),180);c.sbGet_=()=>({ok:true,data:[{warmup_seconds:0}]});assert.equal(c.compWarmupSeconds_('T'),0);c.sbGet_=()=>({ok:true,data:[{warmup_seconds:120}]});assert.equal(c.compWarmupSeconds_('T'),120);assert.throws(()=>c.setCompWarmupSeconds_('T',10),/between 30 seconds/);assert.throws(()=>c.setCompWarmupSeconds_('T',5000),/between 30 seconds/);let saved;c.sbUpdate_=(t,q,b)=>{saved=b;return {ok:true};};c.setCompWarmupSeconds_('T',0);assert.equal(saved.warmup_seconds,0);});
 console.log(count+' output checks passed');
+{const t=JSON.parse(JSON.stringify(d));
+ t.players=[{player_id:'x',name:'X'},{player_id:'y',name:'Y'},{player_id:'z',name:'Z'},{player_id:'w',name:'W'}];
+ t.teams=[1,2].map(i=>({team_id:i,team_no:i,team_name:'Team '+i}));
+ t.roster=[{player_id:'x',team_id:1,line:1},{player_id:'y',team_id:2,line:1},{player_id:'z',team_id:1,line:2},{player_id:'w',team_id:2,line:2}];
+ t.fixtures=[{fixture_id:'a1',round:1,line:1,team1_id:1,team2_id:2,player1_id:'x',player2_id:'y'},{fixture_id:'a2',round:1,line:2,team1_id:1,team2_id:2,player1_id:'z',player2_id:'w'}];
+ t.matches=[{fixture_id:'a1',player1_id:'x',player2_id:'y',games_p1:3,games_p2:0,score_line:'3-0 (11-9, 11-9, 11-9)'},{fixture_id:'a2',player1_id:'z',player2_id:'w',games_p1:3,games_p2:0,score_line:'3-0 (11-1, 11-1, 11-1)'}];
+ const st=c.buildCompetitionStandings_(t,{}),by=id=>st.individuals.find(x=>x.playerId===id);
+ test('rally points parsed from score line',()=>{assert.equal(by('x').rf,33);assert.equal(by('x').ra,27);assert.equal(by('z').rd,30);});
+ test('equal ladder points are ranked by rally-point difference',()=>{assert.equal(by('x').points,by('z').points);assert.equal(by('z').compRank,1);assert.equal(by('x').compRank,2);assert.equal(by('x').tied,false);});
+ test('walkover has no rally points',()=>assert.deepEqual(Array.from(c.rallyPoints_('0-0 (scratched)')),[0,0]));
+}

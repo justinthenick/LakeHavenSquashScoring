@@ -1187,7 +1187,7 @@ function renderStandings(res){
     '<select id="fLine" style="width:auto;padding:6px 8px">'+lineOpts+'</select>'+
     '<select id="fTeam" style="width:auto;padding:6px 8px">'+teamOpts+'</select></div>'+
     '<div style="overflow-x:auto"><table><thead><tr>'+
-    '<th title="rank in the whole comp">Rank</th><th style="text-align:left">Player</th><th style="text-align:left">Team</th><th>Line</th><th title="rank within this player\u2019s line">Line Rk</th><th title="rubbers played">P</th><th>W</th><th>L</th><th>Points</th></tr></thead><tbody id="indBody"></tbody></table></div></div>';
+    '<th title="rank in the whole comp">Rank</th><th style="text-align:left">Player</th><th style="text-align:left">Team</th><th>Line</th><th title="rank within this player\u2019s line">Line Rk</th><th title="rubbers played">P</th><th>W</th><th>L</th><th>Points</th><th title="Rally points won minus lost: breaks ties on Points">Rally +/-</th></tr></thead><tbody id="indBody"></tbody></table></div></div>';
   $('standings').innerHTML=h;
   $('closeStandings').onclick=function(){$('standings').innerHTML='';};
   $('fLine').onchange=renderIndBody; $('fTeam').onchange=renderIndBody;
@@ -1201,7 +1201,7 @@ function renderIndBody(){
     if(fL&&(p.line||'').split(',').indexOf(fL)<0)return false;
     return true;
   });
-  $('indBody').innerHTML=rows.map(function(p){return '<tr><td><b>'+p.compRank+'</b></td><td class="name">'+esc(p.player)+'</td><td class="name">'+esc(p.team)+'</td><td>'+esc(p.line||'')+'</td><td>'+esc(String(p.lineRank||''))+'</td><td>'+p.played+'</td><td>'+p.won+'</td><td>'+p.lost+'</td><td><b>'+p.points+'</b></td></tr>';}).join('')
+  $('indBody').innerHTML=rows.map(function(p){return '<tr><td><b>'+p.compRank+'</b></td><td class="name">'+esc(p.player)+'</td><td class="name">'+esc(p.team)+'</td><td>'+esc(p.line||'')+'</td><td>'+esc(String(p.lineRank||''))+'</td><td>'+p.played+'</td><td>'+p.won+'</td><td>'+p.lost+'</td><td><b>'+p.points+'</b></td><td>'+(p.rd>0?'+':'')+p.rd+'</td></tr>';}).join('')
     || '<tr><td colspan="9" class="muted" style="padding:12px">No players match this filter.</td></tr>';
 }
 

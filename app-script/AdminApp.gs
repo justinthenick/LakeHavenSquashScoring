@@ -1994,6 +1994,16 @@ function auditTeamLine_(comp, teamNo, line){
 }
 function auditKillarneyL1_(){ return auditTeamLine_('WPM202607', 1, 1); }
 
+// Rally points [side1, side2] from a score line such as "3-1 (11-5, 9-11, 11-7, 11-8)".
+// Only the bracketed game scores count; walkovers / lines without game scores give [0,0].
+function rallyPoints_(line){
+ var m=String(line||'').match(/\(([^)]*)\)/),a=0,b=0;if(!m)return [0,0];
+ m[1].split(',').forEach(function(g){var x=g.match(/^\s*(\d+)\s*[-\u2013]\s*(\d+)\s*$/);if(x){a+=Number(x[1]);b+=Number(x[2]);}});
+ return [a,b];
+}
+// Individual ladder order: points, then rally-point difference, then rally points won, then games won.
+function indTieCmp_(a,b){return b.points-a.points||b.rd-a.rd||b.rf-a.rf||b.won-a.won;}
+
 // Identity-based scoring shared by the report and confirmed workbook exports.
 function buildCompetitionStandings_(data, rules){
  var fx=data.fixtures, roster=data.roster, ps={}, ts={}, results={}, warnings=[];
@@ -2027,8 +2037,9 @@ function buildCompetitionStandings_(data, rules){
    playerRounds[pid]=playerRounds[pid]||{name:ps[pid]||pid,rounds:{}};playerRounds[pid].rounds[r]=cell;
    if(cell.kind==='value'){
     rb['ip'+side]=cell.value;var ti=side===1?t1:t2;
-    var p=individuals[pid]||(individuals[pid]={playerId:pid,player:ps[pid]||pid,team:ti.team_name,played:0,won:0,lost:0,points:0,lines:{}});
+    var p=individuals[pid]||(individuals[pid]={playerId:pid,player:ps[pid]||pid,team:ti.team_name,played:0,won:0,lost:0,points:0,rf:0,ra:0,rd:0,lines:{}});
     p.played++;p.points+=cell.value;if(g>opp)p.won++;else p.lost++;p.lines[f.line]=1;
+    var rp=rallyPoints_(m.score_line);p.rf+=rp[side-1];p.ra+=rp[2-side];
    }
   });rubbers.push(rb);
  });
@@ -2038,8 +2049,8 @@ function buildCompetitionStandings_(data, rules){
   if(t.wa>t.wb){a.won++;b.lost++;}else if(t.wb>t.wa){b.won++;a.lost++;}else{a.drawn++;b.drawn++;}
  });
  var currentRoster=roster.filter(function(p){return p.player_id&&ts[p.team_id];}).map(function(p){var t=ts[p.team_id];return {playerId:p.player_id,player:ps[p.player_id]||p.player_id,teamNo:t.team_no,teamName:t.team_name,line:Number(p.line)};});
- var inds=Object.keys(individuals).map(function(k){return individuals[k];}).sort(function(a,b){return b.points-a.points||b.won-a.won;});
- inds.forEach(function(p){p.line=Object.keys(p.lines).map(function(l){return 'L'+l;}).join(',');p.compRank=1+inds.filter(function(x){return x.points>p.points;}).length;p.lineRank=1+inds.filter(function(x){return x.points>p.points&&Object.keys(x.lines)[0]===Object.keys(p.lines)[0];}).length;});
+ var inds=Object.keys(individuals).map(function(k){return individuals[k];}).map(function(p){p.rd=p.rf-p.ra;return p;}).sort(indTieCmp_);
+ inds.forEach(function(p){p.line=Object.keys(p.lines).map(function(l){return 'L'+l;}).join(',');p.compRank=1+inds.filter(function(x){return indTieCmp_(p,x)>0;}).length;p.tied=inds.some(function(x){return x!==p&&indTieCmp_(x,p)===0;});p.lineRank=1+inds.filter(function(x){return x.points>p.points&&Object.keys(x.lines)[0]===Object.keys(p.lines)[0];}).length;});
  return {ok:true,comp:data.comp,teams:Object.keys(teams).map(function(k){return teams[k];}).sort(function(a,b){return b.points-a.points;}),individuals:inds,rounds:Object.keys(rounds).map(Number).sort(function(a,b){return a-b;}),dateByRound:rounds,byes:byes,scheduled:scheduled,playerRounds:playerRounds,currentRoster:currentRoster,nameToNo:nn,teamNos:teamNos,rubbers:rubbers,warnings:warnings,rosterError:'',scratches:0,notes:{individual:'Only the scheduled match earns individual points; substitutes contribute to their team only',scratch:'double scratches give each team 1.5 points'}};
 }
 function loadCompetitionData_(comp){
