@@ -1177,9 +1177,9 @@ function renderStandings(res){
     '<button class="ghost" id="closeStandings" style="margin-left:10px">Close ✕</button></div>'+
     '<div class="banner info" style="margin-top:12px">'+esc(res.notes.individual)+'. Team points = games won +2 to the match winner, floor 1 ('+esc(res.notes.scratch)+').'+(res.scratches?' '+res.scratches+' scratch rubber(s).':'')+' Use Preview results to output to confirm and send a completed round to Retro Results.</div>';
   h+='<h3 style="margin:14px 0 6px;font-size:15px">Team ladder</h3><div style="overflow-x:auto"><table><thead><tr>'+
-    '<th style="text-align:left">Team</th><th title="team matches played">P</th><th title="matches won">W</th><th title="matches lost">L</th><th title="matches drawn">D</th>'+
-    '<th title="total games this team\u2019s players won">Games Won</th><th title="games won against this team">Games Lost</th><th>Points</th></tr></thead><tbody>';
-  res.teams.forEach(function(t){h+='<tr><td class="name">'+esc(t.team)+'</td><td>'+t.played+'</td><td>'+t.won+'</td><td>'+t.lost+'</td><td>'+t.drawn+'</td><td>'+t.gf+'</td><td>'+t.ga+'</td><td><b>'+t.points+'</b></td></tr>';});
+    '<th title="ties broken on rally-point difference">Rank</th><th style="text-align:left">Team</th><th title="team matches played">P</th><th title="matches won">W</th><th title="matches lost">L</th><th title="matches drawn">D</th>'+
+    '<th title="total games this team\u2019s players won">Games Won</th><th title="games won against this team">Games Lost</th><th>Points</th><th title="Rally points won minus lost: breaks ties on Points">Rally +/-</th></tr></thead><tbody>';
+  res.teams.forEach(function(t){h+='<tr><td><b>'+t.rank+'</b></td><td class="name">'+esc(t.team)+'</td><td>'+t.played+'</td><td>'+t.won+'</td><td>'+t.lost+'</td><td>'+t.drawn+'</td><td>'+t.gf+'</td><td>'+t.ga+'</td><td><b>'+t.points+'</b></td><td>'+(t.rd>0?'+':'')+t.rd+'</td></tr>';});
   h+='</tbody></table></div>';
   var teamOpts='<option value="">All teams</option>'+res.teams.map(function(t){return '<option>'+esc(t.team)+'</option>';}).join('');
   var lineOpts='<option value="">All lines</option>'+['L1','L2','L3','L4','L5'].map(function(x){return '<option>'+x+'</option>';}).join('');
@@ -1187,7 +1187,7 @@ function renderStandings(res){
     '<select id="fLine" style="width:auto;padding:6px 8px">'+lineOpts+'</select>'+
     '<select id="fTeam" style="width:auto;padding:6px 8px">'+teamOpts+'</select></div>'+
     '<div style="overflow-x:auto"><table><thead><tr>'+
-    '<th title="rank in the whole comp">Rank</th><th style="text-align:left">Player</th><th style="text-align:left">Team</th><th>Line</th><th title="rank within this player\u2019s line">Line Rk</th><th title="rubbers played">P</th><th>W</th><th>L</th><th>Points</th><th title="Rally points won minus lost: breaks ties on Points">Rally +/-</th></tr></thead><tbody id="indBody"></tbody></table></div></div>';
+    '<th title="rank in the whole comp">Rank</th><th style="text-align:left">Player</th><th style="text-align:left">Team</th><th>Line</th><th title="rank within this player\u2019s line">Line Rk</th><th title="rubbers played">P</th><th>W</th><th>L</th><th>Points</th></tr></thead><tbody id="indBody"></tbody></table></div></div>';
   $('standings').innerHTML=h;
   $('closeStandings').onclick=function(){$('standings').innerHTML='';};
   $('fLine').onchange=renderIndBody; $('fTeam').onchange=renderIndBody;
@@ -1201,7 +1201,7 @@ function renderIndBody(){
     if(fL&&(p.line||'').split(',').indexOf(fL)<0)return false;
     return true;
   });
-  $('indBody').innerHTML=rows.map(function(p){return '<tr><td><b>'+p.compRank+'</b></td><td class="name">'+esc(p.player)+'</td><td class="name">'+esc(p.team)+'</td><td>'+esc(p.line||'')+'</td><td>'+esc(String(p.lineRank||''))+'</td><td>'+p.played+'</td><td>'+p.won+'</td><td>'+p.lost+'</td><td><b>'+p.points+'</b></td><td>'+(p.rd>0?'+':'')+p.rd+'</td></tr>';}).join('')
+  $('indBody').innerHTML=rows.map(function(p){return '<tr><td><b>'+p.compRank+'</b></td><td class="name">'+esc(p.player)+'</td><td class="name">'+esc(p.team)+'</td><td>'+esc(p.line||'')+'</td><td>'+esc(String(p.lineRank||''))+'</td><td>'+p.played+'</td><td>'+p.won+'</td><td>'+p.lost+'</td><td><b>'+p.points+'</b></td></tr>';}).join('')
     || '<tr><td colspan="9" class="muted" style="padding:12px">No players match this filter.</td></tr>';
 }
 

@@ -1108,7 +1108,7 @@ function buildResultsArray_(draw, s){
   var stHdr=blank(); stHdr[0]='Rank'; stHdr[1]='Team'; stHdr[2]='P'; stHdr[3]='W'; stHdr[4]='L'; stHdr[5]='D'; stHdr[6]='Games Won'; stHdr[7]='Games Lost'; stHdr[8]='Points';
   A.push(stHdr); boldRows.push(A.length);
   s.teams.forEach(function(t){ var row=blank();
-    if(t){ var rank=1+s.teams.filter(function(x){return x.points>t.points;}).length;
+    if(t){ var rank=t.rank;
       row[0]=rank; row[1]=t.team; row[2]=t.played; row[3]=t.won; row[4]=t.lost; row[5]=t.drawn; row[6]=t.gf; row[7]=t.ga; row[8]=_round1_(t.points); }
     A.push(row); });
   A.push(blank());
@@ -2002,7 +2002,9 @@ function rallyPoints_(line){
  return [a,b];
 }
 // Individual ladder order: points, then rally-point difference, then rally points won, then games won.
-function indTieCmp_(a,b){return b.points-a.points||b.rd-a.rd||b.rf-a.rf||b.won-a.won;}
+function indTieCmp_(a,b){return b.points-a.points||b.won-a.won;}
+// Team ladder order: team points, then rally-point difference, then rally points won.
+function teamTieCmp_(a,b){return b.points-a.points||b.rd-a.rd||b.rf-a.rf;}
 
 // Identity-based scoring shared by the report and confirmed workbook exports.
 function buildCompetitionStandings_(data, rules){
@@ -2012,7 +2014,7 @@ function buildCompetitionStandings_(data, rules){
  data.matches.forEach(function(m){results[m.fixture_id]=m;});
  var teamNos=data.teams.map(function(t){return t.team_no;}).sort(function(a,b){return a-b;});
  var nn={}, teams={}, individuals={}, playerRounds={}, rubbers=[], ties={}, rounds={}, scheduled={}, participation={};
- data.teams.forEach(function(t){nn[t.team_name]=t.team_no;teams[t.team_no]={team:t.team_name,teamNo:t.team_no,played:0,won:0,lost:0,drawn:0,gf:0,ga:0,points:0,byRound:{}};});
+ data.teams.forEach(function(t){nn[t.team_name]=t.team_no;teams[t.team_no]={team:t.team_name,teamNo:t.team_no,played:0,won:0,lost:0,drawn:0,gf:0,ga:0,points:0,rf:0,ra:0,rd:0,byRound:{}};});
  fx.forEach(function(f){
   var r=Number(f.round);rounds[r]=f.scheduled; participation[r]=participation[r]||{};
   [1,2].forEach(function(side){var tid=f['team'+side+'_id'],pid=f['player'+side+'_id'];if(ts[tid])participation[r][ts[tid].team_no]=true;
@@ -2025,8 +2027,8 @@ function buildCompetitionStandings_(data, rules){
  fx.forEach(function(f){var m=results[f.fixture_id];if(!m){if(f.played)warnings.push('Played fixture has no saved result: '+f.fixture_id);return;}var r=Number(f.round),g1=Number(m.games_p1)||0,g2=Number(m.games_p2)||0;
   var walk=/walkover|scratched/i.test(m.score_line||''), dbl=walk&&g1===0&&g2===0;
   var t1=ts[f.team1_id],t2=ts[f.team2_id];if(!t1||!t2){warnings.push('Missing team: '+f.fixture_id);return;}
-  var key=r+':'+f.team1_id+':'+f.team2_id,t=ties[key]||(ties[key]={r:r,a:t1.team_no,b:t2.team_no,ga:0,gb:0,wa:0,wb:0,scr:0,count:0,expected:fx.filter(function(x){return Number(x.round)===r&&x.team1_id===f.team1_id&&x.team2_id===f.team2_id;}).length});
-  t.count++;if(dbl)t.scr++;else{t.ga+=g1;t.gb+=g2;if(g1>g2)t.wa++;if(g2>g1)t.wb++;}
+  var key=r+':'+f.team1_id+':'+f.team2_id,t=ties[key]||(ties[key]={r:r,a:t1.team_no,b:t2.team_no,ga:0,gb:0,wa:0,wb:0,scr:0,ra_:0,rb_:0,count:0,expected:fx.filter(function(x){return Number(x.round)===r&&x.team1_id===f.team1_id&&x.team2_id===f.team2_id;}).length});
+  t.count++;if(dbl)t.scr++;else{t.ga+=g1;t.gb+=g2;if(g1>g2)t.wa++;if(g2>g1)t.wb++;var trp=rallyPoints_(m.score_line);t.ra_+=trp[0];t.rb_+=trp[1];}
   var rb={fixtureId:f.fixture_id,round:r,line:Number(f.line),t1no:t1.team_no,t2no:t2.team_no,p1Actual:ps[m.player1_id]||'',p2Actual:ps[m.player2_id]||'',ip1:0,ip2:0};
   [1,2].forEach(function(side){var pid=f['player'+side+'_id'];if(!pid)return;
    var actual=m['player'+side+'_id'],g=side===1?g1:g2,opp=side===1?g2:g1;
@@ -2045,13 +2047,13 @@ function buildCompetitionStandings_(data, rules){
  });
  Object.keys(ties).forEach(function(k){var t=ties[k];if(t.count!==t.expected){warnings.push('Incomplete team tie in round '+t.r+' ('+t.count+'/'+t.expected+' results)');return;}
   var pa=t.ga+(t.wa>t.wb?2:0)+1.5*t.scr,pb=t.gb+(t.wb>t.wa?2:0)+1.5*t.scr;pa=pa||1;pb=pb||1;
-  var a=teams[t.a],b=teams[t.b];a.byRound[t.r]=pa;b.byRound[t.r]=pb;a.points+=pa;b.points+=pb;a.played++;b.played++;a.gf+=t.ga;a.ga+=t.gb;b.gf+=t.gb;b.ga+=t.ga;
+  var a=teams[t.a],b=teams[t.b];a.byRound[t.r]=pa;b.byRound[t.r]=pb;a.points+=pa;b.points+=pb;a.played++;b.played++;a.gf+=t.ga;a.ga+=t.gb;b.gf+=t.gb;b.ga+=t.ga;a.rf+=t.ra_;a.ra+=t.rb_;b.rf+=t.rb_;b.ra+=t.ra_;
   if(t.wa>t.wb){a.won++;b.lost++;}else if(t.wb>t.wa){b.won++;a.lost++;}else{a.drawn++;b.drawn++;}
  });
  var currentRoster=roster.filter(function(p){return p.player_id&&ts[p.team_id];}).map(function(p){var t=ts[p.team_id];return {playerId:p.player_id,player:ps[p.player_id]||p.player_id,teamNo:t.team_no,teamName:t.team_name,line:Number(p.line)};});
  var inds=Object.keys(individuals).map(function(k){return individuals[k];}).map(function(p){p.rd=p.rf-p.ra;return p;}).sort(indTieCmp_);
- inds.forEach(function(p){p.line=Object.keys(p.lines).map(function(l){return 'L'+l;}).join(',');p.compRank=1+inds.filter(function(x){return indTieCmp_(p,x)>0;}).length;p.tied=inds.some(function(x){return x!==p&&indTieCmp_(x,p)===0;});p.lineRank=1+inds.filter(function(x){return x.points>p.points&&Object.keys(x.lines)[0]===Object.keys(p.lines)[0];}).length;});
- return {ok:true,comp:data.comp,teams:Object.keys(teams).map(function(k){return teams[k];}).sort(function(a,b){return b.points-a.points;}),individuals:inds,rounds:Object.keys(rounds).map(Number).sort(function(a,b){return a-b;}),dateByRound:rounds,byes:byes,scheduled:scheduled,playerRounds:playerRounds,currentRoster:currentRoster,nameToNo:nn,teamNos:teamNos,rubbers:rubbers,warnings:warnings,rosterError:'',scratches:0,notes:{individual:'Only the scheduled match earns individual points; substitutes contribute to their team only',scratch:'double scratches give each team 1.5 points'}};
+ inds.forEach(function(p){p.line=Object.keys(p.lines).map(function(l){return 'L'+l;}).join(',');p.compRank=1+inds.filter(function(x){return x.points>p.points;}).length;p.lineRank=1+inds.filter(function(x){return x.points>p.points&&Object.keys(x.lines)[0]===Object.keys(p.lines)[0];}).length;});
+ return {ok:true,comp:data.comp,teams:Object.keys(teams).map(function(k){var t=teams[k];t.rd=t.rf-t.ra;return t;}).sort(teamTieCmp_).map(function(t,i,all){t.rank=1+all.filter(function(x){return teamTieCmp_(t,x)>0;}).length;t.tied=all.some(function(x){return x!==t&&teamTieCmp_(x,t)===0;});return t;}),individuals:inds,rounds:Object.keys(rounds).map(Number).sort(function(a,b){return a-b;}),dateByRound:rounds,byes:byes,scheduled:scheduled,playerRounds:playerRounds,currentRoster:currentRoster,nameToNo:nn,teamNos:teamNos,rubbers:rubbers,warnings:warnings,rosterError:'',scratches:0,notes:{individual:'Only the scheduled match earns individual points; substitutes contribute to their team only',scratch:'double scratches give each team 1.5 points'}};
 }
 function loadCompetitionData_(comp){
  function get(t,q){return requireSb_(sbGet_(t,q)).data;}
