@@ -2085,12 +2085,12 @@ function reportFromStandings_(s){
 function writeTeamLadder_(comp){
  var cfg=getOutputConfig_(comp);if(!cfg.workbookId)throw new Error(cfg.message);
  var s=getStandings_(comp),ss=SpreadsheetApp.openById(cfg.workbookId),sh=ss.getSheetByName('Team Ladder')||ss.insertSheet('Team Ladder');
- var rows=[['Team ladder \u2014 '+comp,'','','','','','','','',''],['Ranked on team points; ties broken by rally-point difference (rally points won minus lost), then rally points won.','','','','','','','','',''],
-  ['Rank','Team','P','W','L','D','Games Won','Games Lost','Points','Rally +/-']];
- s.teams.forEach(function(t){rows.push([t.rank,t.team,t.played,t.won,t.lost,t.drawn,t.gf,t.ga,_round1_(t.points),t.rd]);});
- sh.clear();sh.getRange(1,1,rows.length,10).setValues(rows);
- sh.getRange(1,1).setFontWeight('bold').setFontSize(13);sh.getRange(3,1,1,10).setFontWeight('bold').setBackground('#e8eef5');
- sh.getRange(4,1,Math.max(1,rows.length-3),10).setHorizontalAlignment('center');sh.getRange(4,2,Math.max(1,rows.length-3),1).setHorizontalAlignment('left');
+ var rows=[['Team ladder \u2014 '+comp,'','','','','','','','','',''],['Ranked on team points; ties broken by rally-point difference (rally points won minus lost), then rally points won.','','','','','','','','','',''],
+  ['Rank','Team','P','W','L','D','Games Won','Games Lost','Points','Rally Won','Rally +/-']];
+ s.teams.forEach(function(t){rows.push([t.rank,t.team,t.played,t.won,t.lost,t.drawn,t.gf,t.ga,_round1_(t.points),t.rf,t.rd]);});
+ sh.clear();sh.getRange(1,1,rows.length,11).setValues(rows);
+ sh.getRange(1,1).setFontWeight('bold').setFontSize(13);sh.getRange(3,1,1,11).setFontWeight('bold').setBackground('#e8eef5');
+ sh.getRange(4,1,Math.max(1,rows.length-3),11).setHorizontalAlignment('center');sh.getRange(4,2,Math.max(1,rows.length-3),1).setHorizontalAlignment('left');
  sh.setColumnWidth(2,200);sh.setFrozenRows(3);SpreadsheetApp.flush();
  return {ok:true,teams:s.teams.length,url:cfg.url,warnings:s.warnings};
 }

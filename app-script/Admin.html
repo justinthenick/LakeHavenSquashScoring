@@ -698,11 +698,11 @@ function renderCompReport(r){
   h+='<div class="hint" style="margin-top:8px">Tap any round score to see that rubber\u2019s games, scan link, and rally-by-rally detail (when available).</div>';
 
   h+='<div class="eyebrow" style="margin:14px 0 6px">Team standings</div>';
-  h+='<div style="overflow:auto"><table><thead><tr><th style="text-align:center" title="Ties on points broken by rally-point difference">Rank</th><th style="text-align:left">Team</th><th style="text-align:center">Total</th><th style="text-align:center">Avg</th><th style="text-align:center" title="Rally points won minus lost">Rally +/-</th>';
+  h+='<div style="overflow:auto"><table><thead><tr><th style="text-align:center" title="Ties on points broken by rally-point difference">Rank</th><th style="text-align:left">Team</th><th style="text-align:center">Total</th><th style="text-align:center">Avg</th><th style="text-align:center" title="Total rally points won across all scored games">Rally Won</th><th style="text-align:center" title="Rally points won minus lost">Rally +/-</th>';
   rounds.forEach(function(rd){h+='<th style="text-align:center">R'+rd+'</th>';});
   h+='</tr></thead><tbody>';
   (r.teams||[]).forEach(function(t){
-    h+='<tr><td style="text-align:center"><b>'+esc(t.rank)+'</b></td><td style="text-align:left"><b>'+esc(t.team)+'</b></td><td style="text-align:center">'+esc(t.points)+'</td><td style="text-align:center">'+esc(t.avg)+'</td><td style="text-align:center">'+(t.rd>0?'+':'')+esc(t.rd)+'</td>';
+    h+='<tr><td style="text-align:center"><b>'+esc(t.rank)+'</b></td><td style="text-align:left"><b>'+esc(t.team)+'</b></td><td style="text-align:center">'+esc(t.points)+'</td><td style="text-align:center">'+esc(t.avg)+'</td><td style="text-align:center">'+esc(t.rf)+'</td><td style="text-align:center">'+(t.rd>0?'+':'')+esc(t.rd)+'</td>';
     t.byRound.forEach(function(v,i){h+='<td class="drillcell" data-mode="team" data-round="'+rounds[i]+'" data-team="'+t.teamNo+'" style="text-align:center">'+esc(v)+'</td>';});
     h+='</tr>';
   });
@@ -1178,8 +1178,8 @@ function renderStandings(res){
     '<div class="banner info" style="margin-top:12px">'+esc(res.notes.individual)+'. Team points = games won +2 to the match winner, floor 1 ('+esc(res.notes.scratch)+').'+(res.scratches?' '+res.scratches+' scratch rubber(s).':'')+' Use Preview results to output to confirm and send a completed round to Retro Results.</div>';
   h+='<h3 style="margin:14px 0 6px;font-size:15px">Team ladder</h3><div style="overflow-x:auto"><table><thead><tr>'+
     '<th title="ties broken on rally-point difference">Rank</th><th style="text-align:left">Team</th><th title="team matches played">P</th><th title="matches won">W</th><th title="matches lost">L</th><th title="matches drawn">D</th>'+
-    '<th title="total games this team\u2019s players won">Games Won</th><th title="games won against this team">Games Lost</th><th>Points</th><th title="Rally points won minus lost: breaks ties on Points">Rally +/-</th></tr></thead><tbody>';
-  res.teams.forEach(function(t){h+='<tr><td><b>'+t.rank+'</b></td><td class="name">'+esc(t.team)+'</td><td>'+t.played+'</td><td>'+t.won+'</td><td>'+t.lost+'</td><td>'+t.drawn+'</td><td>'+t.gf+'</td><td>'+t.ga+'</td><td><b>'+t.points+'</b></td><td>'+(t.rd>0?'+':'')+t.rd+'</td></tr>';});
+    '<th title="total games this team\u2019s players won">Games Won</th><th title="games won against this team">Games Lost</th><th>Points</th><th title="Total rally points won across all scored games">Rally Won</th><th title="Rally points won minus lost: breaks ties on Points">Rally +/-</th></tr></thead><tbody>';
+  res.teams.forEach(function(t){h+='<tr><td><b>'+t.rank+'</b></td><td class="name">'+esc(t.team)+'</td><td>'+t.played+'</td><td>'+t.won+'</td><td>'+t.lost+'</td><td>'+t.drawn+'</td><td>'+t.gf+'</td><td>'+t.ga+'</td><td><b>'+t.points+'</b></td><td>'+t.rf+'</td><td>'+(t.rd>0?'+':'')+t.rd+'</td></tr>';});
   h+='</tbody></table></div>';
   var teamOpts='<option value="">All teams</option>'+res.teams.map(function(t){return '<option>'+esc(t.team)+'</option>';}).join('');
   var lineOpts='<option value="">All lines</option>'+['L1','L2','L3','L4','L5'].map(function(x){return '<option>'+x+'</option>';}).join('');
