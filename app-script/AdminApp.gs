@@ -2078,7 +2078,21 @@ function reportFromStandings_(s){
   });lines.push({line:l,rows:rows});
  }
  lines.forEach(function(l){l.rows.forEach(function(p){p.rank=p.total===''?'':1+totals.filter(function(v){return v>p.total;}).length;});});
- return {ok:true,comp:s.comp,rounds:s.rounds,lines:lines,warnings:s.warnings,teams:s.teams.slice().sort(function(a,b){return a.teamNo-b.teamNo;}).map(function(t){return {teamNo:t.teamNo,team:t.team,points:t.points,avg:t.played?_round1_(t.points/t.played):'',byRound:s.rounds.map(function(r){return s.byes[r]===t.teamNo?'BYE':(t.byRound[r]==null?'':_round1_(t.byRound[r]));})};}),rosterError:s.rosterError};
+ return {ok:true,comp:s.comp,rounds:s.rounds,lines:lines,warnings:s.warnings,teams:s.teams.slice().sort(function(a,b){return a.teamNo-b.teamNo;}).map(function(t){return {teamNo:t.teamNo,team:t.team,points:t.points,rank:t.rank,rd:t.rd,rf:t.rf,ra:t.ra,tied:!!t.tied,avg:t.played?_round1_(t.points/t.played):'',byRound:s.rounds.map(function(r){return s.byes[r]===t.teamNo?'BYE':(t.byRound[r]==null?'':_round1_(t.byRound[r]));})};}),rosterError:s.rosterError};
+}
+// Writes the ranked team ladder to its own "Team Ladder" sheet in the output workbook.
+// Separate from the Retro Results template so its TOTAL/POS formulas are never touched.
+function writeTeamLadder_(comp){
+ var cfg=getOutputConfig_(comp);if(!cfg.workbookId)throw new Error(cfg.message);
+ var s=getStandings_(comp),ss=SpreadsheetApp.openById(cfg.workbookId),sh=ss.getSheetByName('Team Ladder')||ss.insertSheet('Team Ladder');
+ var rows=[['Team ladder \u2014 '+comp,'','','','','','','','',''],['Ranked on team points; ties broken by rally-point difference (rally points won minus lost), then rally points won.','','','','','','','','',''],
+  ['Rank','Team','P','W','L','D','Games Won','Games Lost','Points','Rally +/-']];
+ s.teams.forEach(function(t){rows.push([t.rank,t.team,t.played,t.won,t.lost,t.drawn,t.gf,t.ga,_round1_(t.points),t.rd]);});
+ sh.clear();sh.getRange(1,1,rows.length,10).setValues(rows);
+ sh.getRange(1,1).setFontWeight('bold').setFontSize(13);sh.getRange(3,1,1,10).setFontWeight('bold').setBackground('#e8eef5');
+ sh.getRange(4,1,Math.max(1,rows.length-3),10).setHorizontalAlignment('center');sh.getRange(4,2,Math.max(1,rows.length-3),1).setHorizontalAlignment('left');
+ sh.setColumnWidth(2,200);sh.setFrozenRows(3);SpreadsheetApp.flush();
+ return {ok:true,teams:s.teams.length,url:cfg.url,warnings:s.warnings};
 }
 function getCompReport_(comp){return reportFromStandings_(getStandings_(comp));}
 
@@ -2169,12 +2183,14 @@ function sendRoundOutput_(comp,round,token){
  var lock=LockService.getScriptLock();lock.waitLock(30000);
  try{var p=outputRoundPlan_(comp,round),cache=CacheService.getScriptCache(),expected=cache.get('output:'+token);
   if(!expected||expected!==outputFingerprint_(p))throw new Error('Preview expired or results/output changed. Preview again before sending.');
-  if(!p.writes.length)return {ok:true,unchanged:true,url:p.url};
+  if(!p.writes.length){var r0={ok:true,unchanged:true,url:p.url};try{writeTeamLadder_(comp);r0.ladder=true;}catch(e){r0.ladderError=String(e.message||e);}return r0;}
   var backup=DriveApp.getFileById(p.workbookId).makeCopy('Results backup '+comp+' R'+p.round+' '+new Date().toISOString());
   if(outputFingerprint_(outputRoundPlan_(comp,round))!==expected)throw new Error('Results changed while preparing the backup. Preview again before sending.');
   var requests=p.writes.map(function(w){return {updateCells:{range:{sheetId:p.sheetId,startRowIndex:w.row-1,endRowIndex:w.row,startColumnIndex:w.col-1,endColumnIndex:w.col},rows:[{values:[{userEnteredValue:typeof w.value==='number'?{numberValue:w.value}:{stringValue:w.value}}]}],fields:'userEnteredValue'}};});
   applyOutputCells_(SpreadsheetApp.openById(p.workbookId).getSheets().filter(function(sh){return sh.getSheetId()===p.sheetId;})[0],requests);
-  cache.remove('output:'+token);return {ok:true,changed:p.changes.length,url:p.url,backupUrl:backup.getUrl()};
+  cache.remove('output:'+token);var res={ok:true,changed:p.changes.length,url:p.url,backupUrl:backup.getUrl()};
+  try{writeTeamLadder_(comp);res.ladder=true;}catch(e){res.ladderError=String(e.message||e);}
+  return res;
  }finally{lock.releaseLock();}
 }
 // Explicit maintenance command for the user-requested historical audit.

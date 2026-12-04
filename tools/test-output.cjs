@@ -55,3 +55,4 @@ console.log(count+' output checks passed');
  test('teams level on points are ranked by rally-point difference',()=>{assert.equal(by(1).points,by(3).points);assert.equal(by(3).rank,1);assert.equal(by(1).rank,2);assert.equal(by(1).tied,false);assert.equal(by(2).rank,3);assert.equal(by(4).rank,4);assert.equal(st.teams[0].teamNo,3);});
  test('walkover has no rally points',()=>assert.deepEqual(Array.from(c.rallyPoints_('0-0 (scratched)')),[0,0]));
 }
+{const r2=c.reportFromStandings_(c.buildCompetitionStandings_(d,{}));test('comp report teams carry rank and rally difference',()=>{assert.ok(r2.teams.every(t=>typeof t.rank==='number'&&typeof t.rd==='number'));});}
