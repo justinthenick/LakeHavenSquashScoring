@@ -143,6 +143,7 @@
       <button class="tab" data-tab="calendar">Draw</button>
       <button class="tab" data-tab="results">Results</button>
       <button class="tab" data-tab="onboard">Onboard</button>
+      <button class="tab" data-tab="rollover">Season rollover</button>
       <button class="tab" data-tab="subs">Subs</button>
       <button class="tab" data-tab="unavail">Player availability</button>
       <button class="tab" data-tab="courts">Venues &amp; courts</button>
@@ -269,6 +270,40 @@
     </div>
   </section>
 
+  <section class="tabpanel" id="tab-rollover">
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:8px">Season rollover — build next comp’s draw from a finishing comp</div>
+      <p class="hint">Everyone in the finishing comp is carried over by default; untick anyone not returning, add new players, and set the new comp’s shape. A balanced draft draw is built from last season’s performance. Nothing is created until you confirm and launch.</p>
+      <div class="row"><div style="flex:1;min-width:220px"><label class="f">Finishing comp</label><select id="rvSource" style="width:100%"><option value="">Loading comps…</option></select></div><button class="cta" id="rvLoad" type="button">Load players</button></div>
+      <p id="rvStatus" class="hint" role="status" aria-live="polite"></p>
+      <div id="rvDrafts"></div>
+    </div>
+    <div class="card" id="rvPeopleCard" style="display:none">
+      <div class="eyebrow" style="margin-bottom:8px">1. Players</div>
+      <div id="rvSummary" class="hint"></div>
+      <div style="margin:6px 0"><button class="ghost" id="rvAll" type="button">Select all</button> <button class="ghost" id="rvNone" type="button">Select none</button></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>In</th><th style="text-align:left">Player</th><th>Prev line</th><th style="text-align:left">Prev team</th><th title="rubbers played">P</th><th title="average individual points per rubber">Avg</th><th title="strength rating: line anchor + performance against that line">Rating</th><th>Confidence</th><th title="for players with no rating">Expected line</th></tr></thead><tbody id="rvCandBody"></tbody></table></div>
+      <div class="eyebrow" style="margin:14px 0 6px">Add a new player</div>
+      <div class="row"><div style="flex:2;min-width:160px"><label class="f">Name</label><input id="rvNewName"></div><div style="flex:2;min-width:160px"><label class="f">Email</label><input id="rvNewEmail"></div><div style="flex:1;min-width:120px"><label class="f">Phone</label><input id="rvNewPhone"></div>
+       <div style="min-width:120px"><label class="f">Expected line</label><select id="rvNewLine"><option value="">Don’t know</option><option>1</option><option>1.5</option><option>2</option><option>2.5</option><option>3</option><option>3.5</option><option>4</option><option>4.5</option><option>5</option></select></div><button class="ghost" id="rvNewAdd" type="button">Add player</button></div>
+    </div>
+    <div class="card" id="rvConfigCard" style="display:none">
+      <div class="eyebrow" style="margin-bottom:8px">2. New comp</div>
+      <div class="row"><div style="flex:1;min-width:150px"><label class="f">New comp code</label><input id="rvCode" placeholder="e.g. WPM202702"></div><div style="flex:2;min-width:220px"><label class="f">Name</label><input id="rvName" placeholder="e.g. Wednesday night, Feb 2027"></div><div style="min-width:150px"><label class="f">Start date (Round 1)</label><input id="rvStart" type="date"></div></div>
+      <div class="row" style="margin-top:8px"><div style="min-width:90px"><label class="f">Teams</label><input id="rvTeams" type="number" min="2" max="24" value="7" style="width:90px"></div><div style="min-width:90px"><label class="f">Lines per team</label><input id="rvLines" type="number" min="1" max="5" value="5" style="width:90px"></div><div style="min-width:130px"><label class="f">Times each team meets</label><input id="rvCycles" type="number" min="1" max="4" value="1" style="width:90px"></div><div style="flex:2;min-width:220px"><label class="f">Skip dates (optional, yyyy-mm-dd, comma separated)</label><input id="rvSkip" placeholder="2027-04-14, 2027-04-21"></div></div>
+      <p id="rvRoundsHint" class="hint"></p>
+      <div class="eyebrow" style="margin:10px 0 6px">Scoring rules (brought across from the finishing comp — change if needed)</div>
+      <div class="row"><div><label class="f">Points to win</label><input id="rvPts" type="number" min="5" max="31" style="width:80px"></div><div><label class="f">Best of</label><select id="rvBest"><option>1</option><option>3</option><option>5</option><option>7</option></select></div><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rvWbt"> Win by two</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rvScan"> Paper score-sheet scans</label><div><label class="f">Warm-up minutes (0 = off)</label><input id="rvWarm" type="number" min="0" max="15" step="0.5" style="width:90px"></div><div style="min-width:200px"><label class="f">Venue (auto-allocate courts)</label><select id="rvVenue"><option value="">— set later —</option></select></div></div>
+      <div style="margin-top:12px"><button class="cta" id="rvGen" type="button">Generate draft draw</button></div>
+    </div>
+    <div class="card" id="rvDraftCard" style="display:none"><div id="rvDraft"></div></div>
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:8px">Scoring rules for an existing comp (the comp chosen at the top of the page)</div>
+      <div class="row"><button class="ghost" id="rcLoad" type="button">Load rules</button><div><label class="f">Points to win</label><input id="rcPts" type="number" min="5" max="31" style="width:80px"></div><div><label class="f">Best of</label><select id="rcBest"><option>1</option><option>3</option><option>5</option><option>7</option></select></div><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rcWbt"> Win by two</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rcScan"> Scans</label><div><label class="f">Warm-up minutes</label><input id="rcWarm" type="number" min="0" max="15" step="0.5" style="width:90px"></div><button class="cta" id="rcSave" type="button">Save rules</button></div>
+      <p id="rcStatus" class="hint" role="status"></p>
+    </div>
+  </section>
+
   <section class="tabpanel" id="tab-subs">
     <div class="card">
       <div class="eyebrow" style="margin-bottom:8px">Subs &amp; fill-ins</div>
@@ -350,6 +385,7 @@ function switchTab(id){
   if(id==='subs')renderSubsTab();
   if(id==='results'){loadMrRounds();loadOutputConfig();}
   if(id==='onboard')renderOnboardTab();
+  if(id==='rollover')renderRolloverTab();
   if(id==='admins')loadAdminAccess();
   if(id==='players'){fillPmList_();if(!PM.scanned)pmScan();}
   if(id==='unavail')loadUnavailability();
@@ -1675,6 +1711,115 @@ $('comp').addEventListener('change',loadOutputConfig);
 $('ladderPublish').onclick=function(){var c=$('comp').value,b=this;b.disabled=true;$('outputStatus').textContent='Publishing team ladder\u2026';google.script.run.withSuccessHandler(function(r){b.disabled=false;$('outputStatus').textContent='Team Ladder sheet updated ('+r.teams+' teams).'+((r.warnings&&r.warnings.length)?' Note: '+r.warnings.join('; '):'');}).withFailureHandler(function(e){b.disabled=false;$('outputStatus').textContent=e.message||String(e);}).publishTeamLadder(c);};
 $('outputSave').onclick=function(){var c=$('comp').value;this.disabled=true;google.script.run.withSuccessHandler(function(){ $('outputSave').disabled=false;if(c===$('comp').value)loadOutputConfig();}).withFailureHandler(function(e){$('outputSave').disabled=false;outputError(e);}).saveOutputConfig(c,$('outputWorkbook').value);};
 $('outputPreview').onclick=function(){var c=$('comp').value,r=Number($('outputRound').value),button=this;button.disabled=true;$('outputReview').innerHTML='Checking results and scans…';google.script.run.withSuccessHandler(function(p){button.disabled=false;if(c!==$('comp').value)return;var h='<p>'+p.fixtures+' fixtures checked. '+p.changes.length+' changed cells in Retro Results, round '+p.round+'.</p>';if(p.changes.length)h+='<div style="max-height:300px;overflow:auto"><table><tr><th>Cell / player or team</th><th>Existing</th><th>New</th></tr>'+p.changes.map(function(x){return '<tr><td>'+esc(x.cell+' '+x.name)+'</td><td>'+esc(x.before)+'</td><td>'+esc(x.after)+'</td></tr>';}).join('')+'</table></div><button class="cta" id="outputSend">Send results to output</button>';else h+='<p>Already up to date.</p>';$('outputReview').innerHTML=h;if($('outputSend'))$('outputSend').onclick=function(){if(!confirm('Send round '+p.round+' results to this competition’s Retro Results sheet? Existing values for this round will be updated. A backup will be created.'))return;this.disabled=true;google.script.run.withSuccessHandler(function(done){$('outputReview').innerHTML='<div class="banner ok">'+(done.unchanged?'Already up to date.':'Round '+p.round+' sent successfully.')+' <a target="_blank" href="'+esc(done.url)+'">Open output</a></div>';}).withFailureHandler(function(e){$('outputReview').innerHTML='<div class="banner warn">'+esc(e.message)+' Preview again to retry.</div>';}).sendRoundOutput(c,p.round,p.token);};}).withFailureHandler(function(e){button.disabled=false;$('outputReview').innerHTML='<div class="banner warn">'+esc(e.message)+'</div>';}).previewRoundOutput(c,r);};
+
+/* ---- season rollover ---- */
+var RV={cands:[],newp:[],draft:null,draftId:'',loaded:false};
+function renderRolloverTab(){
+  fillVenueSelect_($('rvVenue'),'— set later —');
+  if(!RV.loaded){RV.loaded=true;
+    google.script.run.withSuccessHandler(function(list){var sel=$('rvSource');
+      sel.innerHTML=(list&&list.length)?list.map(function(c){return '<option value="'+esc(c.code)+'">'+esc(c.name)+(c.active?'':' (inactive)')+'</option>';}).join(''):'<option value="">No comps found</option>';
+    }).withFailureHandler(function(){RV.loaded=false;$('rvSource').innerHTML='<option value="">Couldn’t load comps</option>';}).getAllComps();
+    rvListDrafts();}
+}
+function rvListDrafts(){google.script.run.withSuccessHandler(function(r){var d=(r&&r.drafts)||[];
+  $('rvDrafts').innerHTML=d.length?'<div class="eyebrow" style="margin:10px 0 4px">Saved drafts</div>'+d.map(function(x){return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><b>'+esc(x.title||x.draft_id)+'</b><span class="muted">'+esc(x.source_comp||'')+' → '+esc(x.new_comp||'')+' · '+esc(String(x.updated_at||'').slice(0,10))+'</span><button class="ghost" data-rvopen="'+esc(x.draft_id)+'">Open</button><button class="ghost" data-rvdel="'+esc(x.draft_id)+'">Delete</button></div>';}).join(''):(r&&r.error?'<p class="hint">'+esc(r.error)+'</p>':'');
+}).withFailureHandler(function(){}).rolloverListDrafts();}
+$('rvDrafts').onclick=function(e){var o=e.target.getAttribute('data-rvopen'),d=e.target.getAttribute('data-rvdel');
+  if(o){$('rvStatus').textContent='Opening draft…';google.script.run.withSuccessHandler(function(r){RV.draftId=r.draftId;rvUseDraft(r.draft);$('rvStatus').textContent='Draft loaded.';}).withFailureHandler(function(x){$('rvStatus').textContent=x.message;}).rolloverLoadDraft(o);}
+  if(d&&confirm('Delete this saved draft?'))google.script.run.withSuccessHandler(rvListDrafts).withFailureHandler(function(x){alert(x.message);}).rolloverDeleteDraft(d);};
+$('rvLoad').onclick=function(){var c=$('rvSource').value;if(!c){alert('Choose the finishing comp.');return;}
+  var b=this;b.disabled=true;$('rvStatus').textContent='Reading results and calculating ratings…';
+  google.script.run.withSuccessHandler(function(r){b.disabled=false;RV.cands=r.candidates;RV.newp=[];RV.draft=null;RV.draftId='';$('rvDraftCard').style.display='none';
+    $('rvStatus').textContent=r.candidates.length+' players found in '+r.comp+' ('+r.sourceTeams+' teams, '+r.sourceLines+' lines, '+r.sourceRounds+' rounds).'+(r.warnings.length?' Warnings: '+r.warnings.join('; '):'');
+    $('rvTeams').value=r.sourceTeams||7;$('rvLines').value=Math.min(5,r.sourceLines||5);
+    $('rvPts').value=r.rules.pointsToWin;$('rvBest').value=String(r.rules.bestOf);$('rvWbt').checked=r.rules.winByTwo;$('rvScan').checked=r.rules.scanRequired;$('rvWarm').value=r.rules.warmupSeconds/60;
+    RV.src=r.comp;$('rvPeopleCard').style.display='';$('rvConfigCard').style.display='';rvRenderCands();rvRoundsHint();
+  }).withFailureHandler(function(e){b.disabled=false;$('rvStatus').textContent=e.message;}).rolloverLoadSource(c);};
+function rvAllPeople(){return RV.cands.concat(RV.newp);}
+function rvRenderCands(){
+  var all=rvAllPeople(),ret=all.filter(function(p){return p.returning!==false;}).length;
+  $('rvSummary').textContent=ret+' of '+all.length+' players returning ('+RV.newp.length+' new).';
+  $('rvCandBody').innerHTML=all.map(function(p,i){var unrated=p.rating==null,sel='';
+    if(unrated){sel='<select data-rvel="'+i+'"><option value="">?</option>'+['1','1.5','2','2.5','3','3.5','4','4.5','5'].map(function(v){return '<option'+(String(p.expectedLine)===v?' selected':'')+'>'+v+'</option>';}).join('')+'</select>';}
+    return '<tr><td><input type="checkbox" data-rvin="'+i+'"'+(p.returning!==false?' checked':'')+'></td><td class="name" style="text-align:left">'+esc(p.name)+(p.isNew?' <span class="muted">(new)</span>':'')+'</td><td>'+esc(p.previousLine||'')+'</td><td style="text-align:left">'+esc(p.previousTeam||'')+'</td><td>'+esc(p.played||'')+'</td><td>'+esc(p.avg==null?'':p.avg)+'</td><td>'+esc(p.rating==null?'—':p.rating)+'</td><td>'+esc(p.confidence||'')+'</td><td>'+sel+(p.isNew?' <button class="ghost" data-rvrm="'+(i-RV.cands.length)+'">Remove</button>':'')+'</td></tr>';}).join('');
+}
+$('rvCandBody').onchange=function(e){var all=rvAllPeople(),a=e.target.getAttribute('data-rvin'),b=e.target.getAttribute('data-rvel');
+  if(a!=null){all[a].returning=e.target.checked;rvRenderCands();} if(b!=null)all[b].expectedLine=e.target.value;};
+$('rvCandBody').onclick=function(e){var r=e.target.getAttribute('data-rvrm');if(r!=null){RV.newp.splice(Number(r),1);rvRenderCands();}};
+$('rvAll').onclick=function(){rvAllPeople().forEach(function(p){p.returning=true;});rvRenderCands();};
+$('rvNone').onclick=function(){rvAllPeople().forEach(function(p){p.returning=false;});rvRenderCands();};
+$('rvNewAdd').onclick=function(){var n=$('rvNewName').value.trim();if(!n){alert('Enter the player’s name.');return;}
+  RV.newp.push({name:n,email:$('rvNewEmail').value.trim(),phone:$('rvNewPhone').value.trim(),expectedLine:$('rvNewLine').value,isNew:true,returning:true,confidence:'low',played:0});
+  $('rvNewName').value=$('rvNewEmail').value=$('rvNewPhone').value='';$('rvNewLine').value='';rvRenderCands();};
+function rvRoundsHint(){var t=Number($('rvTeams').value)||0,c=Number($('rvCycles').value)||1;if(t<2){$('rvRoundsHint').textContent='';return;}
+  var per=t%2?t:t-1;$('rvRoundsHint').textContent=t+' teams: '+per+' round'+(per>1?'s':'')+' for every team to meet once'+(c>1?'; '+per*c+' rounds for '+c+' meetings':'')+(t%2?' (each team has one bye per cycle)':'')+'. Players needed: '+t*(Number($('rvLines').value)||0)+' for full teams.';}
+['rvTeams','rvLines','rvCycles'].forEach(function(id){$(id).oninput=rvRoundsHint;});
+function rvCfg(){var skip=$('rvSkip').value.split(/[\s,]+/).filter(function(x){return /^\d{4}-\d{2}-\d{2}$/.test(x);});
+  return {sourceComp:RV.src,newComp:$('rvCode').value.trim(),name:$('rvName').value.trim(),startDate:$('rvStart').value,teams:Number($('rvTeams').value),lines:Number($('rvLines').value),cycles:Number($('rvCycles').value)||1,skipDates:skip,
+   rules:{pointsToWin:Number($('rvPts').value),bestOf:Number($('rvBest').value),winByTwo:$('rvWbt').checked,scanRequired:$('rvScan').checked,warmupSeconds:Math.round(Number($('rvWarm').value||0)*60)},nominees:rvAllPeople()};}
+$('rvGen').onclick=function(){var cfg=rvCfg();
+  if(RV.draft&&!confirm('Generating again replaces the current draft, including any manual changes. Continue?'))return;
+  var b=this;b.disabled=true;b.textContent='Building draft…';
+  google.script.run.withSuccessHandler(function(d){b.disabled=false;b.textContent='Generate draft draw';RV.draft=d;rvRenderDraft();$('rvDraftCard').scrollIntoView({behavior:'smooth'});})
+   .withFailureHandler(function(e){b.disabled=false;b.textContent='Generate draft draw';alert(e.message);}).rolloverGenerate(cfg);};
+function rvUseDraft(d){RV.draft=d;var c=d.cfg||{};RV.src=c.sourceComp||RV.src;
+  RV.cands=(c.nominees||[]).filter(function(n){return !n.isNew;});RV.newp=(c.nominees||[]).filter(function(n){return n.isNew;});
+  $('rvPeopleCard').style.display=$('rvConfigCard').style.display='';
+  $('rvCode').value=c.newComp||'';$('rvName').value=c.name||'';$('rvStart').value=c.startDate||'';$('rvTeams').value=c.teams;$('rvLines').value=c.lines;$('rvCycles').value=c.cycles||1;$('rvSkip').value=(c.skipDates||[]).join(', ');
+  var r=c.rules||{};$('rvPts').value=r.pointsToWin;$('rvBest').value=String(r.bestOf);$('rvWbt').checked=!!r.winByTwo;$('rvScan').checked=!!r.scanRequired;$('rvWarm').value=(r.warmupSeconds||0)/60;
+  rvRenderCands();rvRoundsHint();rvRenderDraft();}
+function rvName(d,k){var n=d.nominees.filter(function(x){return x.key===k;})[0];return n?n.name:'';}
+function rvRenderDraft(){var d=RV.draft;if(!d)return;$('rvDraftCard').style.display='';
+  var T=d.teams.length,L=d.cfg.lines,h='<div class="eyebrow" style="margin-bottom:8px">3. Draft draw — review, adjust, then launch</div>';
+  var cls=d.balance.worstTeamGapPct<=3?'ok':(d.balance.worstTeamGapPct<=6?'info':'warn');
+  h+='<div class="banner '+cls+'">Team strength: strongest and weakest team differ by '+d.balance.teamSpread+' rating points; the furthest team is '+d.balance.worstTeamGapPct+'% from the average.</div>';
+  if(d.warnings&&d.warnings.length)h+='<div class="banner warn">'+d.warnings.map(esc).join('<br>')+'</div>';
+  var opts=d.nominees.slice().sort(function(a,b){return a.name<b.name?-1:1;});
+  h+='<div style="overflow-x:auto"><table><thead><tr><th>Line</th>'+d.teams.map(function(t,i){return '<th><input data-rvtn="'+i+'" value="'+esc(t.name)+'" style="width:130px;text-align:center"></th>';}).join('')+'<th>Line range</th></tr></thead><tbody>';
+  for(var l=0;l<L;l++){h+='<tr><td><b>'+(l+1)+'</b></td>';
+    d.teams.forEach(function(t,ti){var cur=t.slots[l].key||'';h+='<td><select data-rvcell="'+ti+':'+l+'" style="max-width:150px"><option value="">— empty —</option>'+opts.map(function(n){return '<option value="'+esc(n.key)+'"'+(n.key===cur?' selected':'')+'>'+esc(n.name)+' ('+n.rating+')</option>';}).join('')+'</select></td>';});
+    var ln=d.balance.lines[l];h+='<td class="muted">'+ln.min+' – '+ln.max+' (spread '+ln.spread+')</td></tr>';}
+  h+='<tr><td><b>Total</b></td>'+d.balance.teams.map(function(t){var off=d.balance.mean?Math.round(1000*(t.total-d.balance.mean)/d.balance.mean)/10:0;return '<td><b>'+t.total+'</b><div class="muted">'+(off>0?'+':'')+off+'%</div></td>';}).join('')+'<td></td></tr></tbody></table></div>';
+  h+='<p class="hint">Picking a player who is already placed swaps the two. Totals and reasons update after every change.</p>';
+  var subs=(d.subs||[]).map(function(k){return esc(rvName(d,k));});h+='<p><b>Substitute pool ('+subs.length+'):</b> '+(subs.join(', ')||'none')+'</p>';
+  var movers=[];d.teams.forEach(function(t){t.slots.forEach(function(s){var n=s.key&&d.nominees.filter(function(x){return x.key===s.key;})[0];if(n&&n.previousLine&&n.previousLine!==s.line)movers.push({n:n,to:s.line,team:t.name});});});
+  movers.sort(function(a,b){return a.to-b.to;});
+  h+='<div class="eyebrow" style="margin:14px 0 4px">Players changing line ('+movers.length+')</div>';
+  h+=movers.length?'<div style="overflow-x:auto"><table><thead><tr><th style="text-align:left">Player</th><th>Move</th><th style="text-align:left">Team</th><th style="text-align:left">Why</th></tr></thead><tbody>'+movers.map(function(m){var up=m.to<m.n.previousLine;return '<tr><td style="text-align:left"><b>'+esc(m.n.name)+'</b></td><td>'+(up?'▲':'▼')+' L'+m.n.previousLine+' → L'+m.to+'</td><td style="text-align:left">'+esc(m.team)+'</td><td style="text-align:left" class="muted">'+(d.justify[m.n.key]||[]).slice(1).map(esc).join(' ')+'</td></tr>';}).join('')+'</tbody></table></div>':'<p class="muted">No one changes line.</p>';
+  h+='<details style="margin-top:12px"><summary><b>Reasons for every placement</b></summary>'+d.teams.map(function(t){return '<div class="eyebrow" style="margin:10px 0 4px">'+esc(t.name)+'</div>'+t.slots.map(function(s){return s.key?'<div style="margin:3px 0"><b>L'+s.line+' '+esc(rvName(d,s.key))+'</b> <span class="muted">'+(d.justify[s.key]||[]).map(esc).join(' ')+'</span></div>':'';}).join('');}).join('')+'</details>';
+  h+='<details style="margin-top:8px"><summary><b>Draw ('+d.rounds.length+' rounds)</b></summary>'+d.rounds.map(function(r){return '<div style="margin:4px 0"><b>R'+r.round+'</b> <span class="muted">'+esc(r.date)+'</span> · '+r.ties.map(function(t){return esc(d.teams[t.team1-1].name)+' v '+esc(d.teams[t.team2-1].name);}).join(' · ')+(r.bye?' · <i>bye: '+esc(d.teams[r.bye-1].name)+'</i>':'')+'</div>';}).join('')+'</details>';
+  h+='<div class="row" style="margin-top:14px"><button class="ghost" id="rvSave" type="button">Save draft</button><button class="cta" id="rvLaunch" type="button">Confirm &amp; launch comp</button></div><p id="rvDraftStatus" class="hint" role="status"></p>';
+  $('rvDraft').innerHTML=h;}
+$('rvDraft').onchange=function(e){var d=RV.draft,tn=e.target.getAttribute('data-rvtn'),cell=e.target.getAttribute('data-rvcell');
+  if(tn!=null){d.teams[tn].name=e.target.value;return;}
+  if(cell==null)return;var p=cell.split(':'),t=Number(p[0]),l=Number(p[1]),key=e.target.value,old=d.teams[t].slots[l].key||'';if(key===old)return;
+  if(key){var found=false;d.teams.forEach(function(tt){tt.slots.forEach(function(s){if(s.key===key){s.key=old||null;found=true;}});});
+    if(!found){var i=(d.subs||[]).indexOf(key);if(i>=0){d.subs.splice(i,1);if(old)d.subs.push(old);}}}
+  else if(old)d.subs=(d.subs||[]).concat([old]);
+  d.teams[t].slots[l].key=key||null;
+  $('rvDraftStatus')&&($('rvDraftStatus').textContent='Recalculating…');
+  google.script.run.withSuccessHandler(function(r){RV.draft=r;rvRenderDraft();}).withFailureHandler(function(x){alert(x.message);rvRenderDraft();}).rolloverEvaluate(d);};
+$('rvDraft').onclick=function(e){
+  if(e.target.id==='rvSave'){e.target.disabled=true;google.script.run.withSuccessHandler(function(r){RV.draftId=r.draftId;e.target.disabled=false;$('rvDraftStatus').textContent='Draft saved.';rvListDrafts();}).withFailureHandler(function(x){e.target.disabled=false;$('rvDraftStatus').textContent=x.message;}).rolloverSaveDraft(RV.draft,RV.draftId);}
+  if(e.target.id==='rvLaunch')rvLaunch(e.target);};
+function rvLaunch(btn){var d=RV.draft,c=d.cfg;d.draftId=RV.draftId;
+  if(!c.newComp){alert('Enter the new comp code (step 2) and generate again.');return;}
+  var news=d.nominees.filter(function(n){return n.isNew;}).length,msg='Launch "'+c.newComp+'"?\n\n'+d.teams.length+' teams, '+c.lines+' lines, '+d.rounds.length+' rounds from '+c.startDate+'.\n'+d.nominees.length+' players ('+news+' new players will be added as contacts).\nRules: first to '+c.rules.pointsToWin+', best of '+c.rules.bestOf+(c.rules.winByTwo?', win by two':'')+'.\n\nThis creates the comp, teams, fixtures and roster now.';
+  var allowEmpty=false;if(d.emptySlots){if(!confirm(d.emptySlots+' slot(s) are empty. Launch anyway?'))return;allowEmpty=true;}
+  if(!confirm(msg))return;
+  btn.disabled=true;btn.textContent='Launching…';
+  google.script.run.withSuccessHandler(function(r){btn.disabled=false;btn.textContent='Confirm & launch comp';
+    var m='Launched '+r.comp+': '+r.teams+' teams, '+r.fixtures+' fixtures over '+r.rounds+' rounds, '+r.players+' players ('+r.contactsAdded+' new contacts).'+(r.courts?' '+r.courts+' ties allocated courts.':'')+(r.droppedRules&&r.droppedRules.length?' Some rules could not be stored yet ('+r.droppedRules.join(', ')+'): run the matching SQL in database/ then set them in the rules card below.':'');
+    $('rvDraftStatus').innerHTML='<div class="banner ok">'+esc(m)+' Check it in Comp players and Draw.</div>';
+    RV.draft=null;RV.draftId='';rvListDrafts();loadCompsDropdown(r.comp);
+  }).withFailureHandler(function(e){btn.disabled=false;btn.textContent='Confirm & launch comp';$('rvDraftStatus').innerHTML='<div class="banner warn">'+esc(e.message)+'</div>';}).rolloverLaunch(d,{venueId:$('rvVenue').value,allowEmpty:allowEmpty});}
+$('rcLoad').onclick=function(){var c=$('comp').value;if(!c){$('rcStatus').textContent='Choose a comp at the top of the page.';return;}
+  google.script.run.withSuccessHandler(function(r){var x=r.rules;$('rcPts').value=x.pointsToWin;$('rcBest').value=String(x.bestOf);$('rcWbt').checked=x.winByTwo;$('rcScan').checked=x.scanRequired;$('rcWarm').value=x.warmupSeconds/60;$('rcStatus').textContent='Rules for '+c+' loaded.';}).withFailureHandler(function(e){$('rcStatus').textContent=e.message;}).getCompRules(c);};
+$('rcSave').onclick=function(){var c=$('comp').value;if(!c){$('rcStatus').textContent='Choose a comp at the top of the page.';return;}
+  if(!confirm('Change the scoring rules for '+c+'? Matches scored after this use the new rules.'))return;
+  google.script.run.withSuccessHandler(function(){$('rcStatus').textContent='Rules saved for '+c+'.';}).withFailureHandler(function(e){$('rcStatus').textContent=e.message;})
+   .saveCompRules(c,{pointsToWin:Number($('rcPts').value),bestOf:Number($('rcBest').value),winByTwo:$('rcWbt').checked,scanRequired:$('rcScan').checked,warmupSeconds:Math.round(Number($('rcWarm').value||0)*60)});};
 </script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const c={};vm.createContext(c);vm.runInContext(fs.readFileSync('app-script/CompRollover.gs','utf8'),c);
+const c={};vm.createContext(c);vm.runInContext(fs.readFileSync('app-script/CompRollover.gs','utf8'),c);vm.runInContext(fs.readFileSync('app-script/RolloverAdmin.gs','utf8'),c);
 let n=0;function test(name,f){f();console.log('PASS '+name);n++;}
 // 7 teams x 5 lines = 35 players of descending strength
-const mk=(i,extra)=>Object.assign({key:'p'+i,playerId:'P'+i,name:'Player '+i,rating:6-i*0.1,previousLine:Math.ceil((i+1)/7)},extra||{});
+const mk=(i,extra)=>Object.assign({key:'p'+i,playerId:'P'+i,name:'Player '+i,rating:20-i*0.4,previousLine:Math.ceil((i+1)/7)},extra||{});
 const noms=[];for(let i=0;i<35;i++)noms.push(mk(i));
 const res=c.rvBuildTeams_(noms,{teams:7,lines:5});
 test('every player placed exactly once',()=>{const k=res.teams.flatMap(t=>t.slots.map(s=>s.key));assert.equal(new Set(k).size,35);assert.equal(k.length,35);});
@@ -10,7 +10,8 @@ test('each line holds the next band of ranks, one per team',()=>{for(let l=0;l<5
 test('team totals are closely balanced',()=>{const b=c.rvBalance_(noms,res);assert.ok(b.worstTeamGapPct<2,'gap '+b.worstTeamGapPct);});
 test('surplus players become subs, shortfall is flagged',()=>{const r2=c.rvBuildTeams_(noms.concat([mk(40,{rating:1})]),{teams:7,lines:5});assert.equal(r2.subs.length,1);const r3=c.rvBuildTeams_(noms.slice(0,30),{teams:7,lines:5});assert.ok(r3.notes.join(' ').includes('empty'));});
 test('justification explains line moves',()=>{const j=c.rvJustify_(noms,res,{teams:7});const mover=noms.find(x=>{const s=res.teams.flatMap(t=>t.slots).find(s=>s.key===x.key);return s.line!==x.previousLine;});if(mover)assert.ok(/Moving (up|down)/.test(j[mover.key][0]));assert.ok(Object.keys(j).length===35);});
-test('new player rated by expected line or flagged at median',()=>{const x=c.rvResolveRatings_([mk(0),mk(7),mk(14),{key:'n1',name:'New A',isNew:true,expectedLine:2},{key:'n2',name:'New B',isNew:true}],5);assert.equal(x[3].ratingSource,'line');assert.equal(x[4].ratingSource,'unrated');assert.ok(x[4].notes[0].includes('median'));});
+test('new player rated by expected line or flagged mid-field',()=>{const x=c.rvResolveRatings_([{key:'n1',name:'New A',isNew:true,expectedLine:2},{key:'n2',name:'New B',isNew:true},{key:'n3',name:'New C',isNew:true,expectedLine:2.5}],5);assert.equal(x[0].ratingSource,'line');assert.equal(x[0].rating,c.rvIndex_(3.5,2));assert.equal(x[1].ratingSource,'unrated');assert.ok(x[1].notes[0].includes('expected line'));assert.ok(x[2].rating<x[0].rating&&x[2].rating>c.rvIndex_(3.5,3));});
+test('line anchoring: a line-5 star does not leapfrog a line-1 regular',()=>{const r=c.rvRatings_({individuals:[{playerId:'a',player:'A',points:60,played:10,won:9,rf:0,ra:0,lines:{5:10}},{playerId:'b',player:'B',points:35,played:10,won:5,rf:0,ra:0,lines:{1:10}},{playerId:'c',player:'C',points:30,played:10,won:3,rf:0,ra:0,lines:{3:10}}]});assert.ok(r[1].rating>r[0].rating,'line1 regular should outrank line5 star');assert.ok(r[0].perf>r[1].perf);});
 test('ratings: average dominates, small samples shrink to the mean',()=>{const r=c.rvRatings_({individuals:[{playerId:'a',player:'A',points:60,played:10,won:9,rf:0,ra:0,lines:{1:10}},{playerId:'b',player:'B',points:30,played:10,won:3,rf:0,ra:0,lines:{3:10}},{playerId:'c',player:'C',points:6,played:1,won:1,rf:0,ra:0,lines:{5:1}}]});assert.ok(r[0].rating>r[1].rating);assert.equal(r[0].previousLine,1);assert.equal(r[2].confidence,'low');assert.ok(r[2].avg===6&&r[2].rating<r[0].rating);});
 for(const [teams,cycles] of [[7,1],[8,1],[7,2],[6,2]]){
  const nos=[...Array(teams).keys()].map(i=>i+1),rd=c.rvSchedule_(nos,cycles,'2027-02-03');
@@ -24,4 +25,18 @@ for(const [teams,cycles] of [[7,1],[8,1],[7,2],[6,2]]){
 }
 test('weekly dates, skip dates respected',()=>{const rd=c.rvSchedule_([1,2,3,4],1,'2027-02-03',{skipDates:['2027-02-10']});assert.equal(rd[0].date,'2027-02-03');assert.equal(rd[1].date,'2027-02-17');assert.equal(rd[2].date,'2027-02-24');});
 test('fixture rows use the existing id format',()=>{const rows=c.rvFixtureRows_('NEW1',c.rvSchedule_([1,2,3,4],1,'2027-02-03'),5);assert.equal(rows.length,3*2*5);assert.ok(rows.some(r=>r.fixture_id==='NEW1-R1-L5-M2'));});
+{
+ const nominees=[];for(let i=0;i<28;i++)nominees.push({playerId:'P'+i,name:'Player '+i,previousLine:Math.ceil((i+1)/7),rating:c.rvIndex_(3.5+((i%7)-3)*0.2,Math.ceil((i+1)/7)),perf:3.5,played:8,previousAvg:3.5,returning:true});
+ nominees.push({name:'Newbie One',email:'n@x.com',phone:'0400',expectedLine:2,returning:true},{name:'Newbie Two',returning:true},{playerId:'P99',name:'Non Returner',returning:false,rating:5});
+ const cfg={sourceComp:'OLD',newComp:'NEW2027',name:'New season',startDate:'2027-02-03',teams:6,lines:5,cycles:2,rules:{pointsToWin:15,winByTwo:true,bestOf:5,scanRequired:false,warmupSeconds:180},nominees};
+ const d=c.rolloverGenerate_(cfg);
+ test('rollover generate: non-returners excluded, new players included and flagged',()=>{assert.ok(!d.nominees.some(x=>x.playerId==='P99'));const nb=d.nominees.find(x=>x.name==='Newbie Two');assert.equal(nb.ratingSource,'unrated');assert.ok(d.warnings.some(w=>w.includes('Newbie Two')));assert.equal(d.nominees.find(x=>x.name==='Newbie One').ratingSource,'line');});
+ test('rollover generate: 30 players, 6 teams x 5 lines fills every slot, 10 rounds x2 cycles',()=>{assert.equal(d.emptySlots,0);assert.equal(d.subs.length,0);assert.equal(d.rounds.length,10);});
+ test('rollover generate: justifications cover every placed player',()=>{assert.equal(Object.keys(d.justify).length,30);});
+ test('manual swap is re-evaluated and double placement rejected',()=>{const e=JSON.parse(JSON.stringify(d)),a=e.teams[0].slots[0].key,b=e.teams[1].slots[0].key;e.teams[0].slots[0].key=b;e.teams[1].slots[0].key=a;const r=c.rolloverEvaluate_(e);assert.ok(r.balance.teamSpread>=0);const bad=JSON.parse(JSON.stringify(d));bad.teams[0].slots[0].key=bad.teams[1].slots[0].key;assert.throws(()=>c.rolloverEvaluate_(bad),/two places/);});
+ test('launch plan: comp row, teams, fixtures, roster and subs',()=>{const x=c.rvLaunchPlan_(d,{points_per_game:11,win_by_two:false,best_of:5,scan_required:true,output_workbook_id:'W1'});
+  assert.equal(x.compRow.points_per_game,15);assert.equal(x.compRow.win_by_two,true);assert.equal(x.compRow.scan_required,false);assert.equal(x.compRow.output_workbook_id,'W1');assert.deepEqual(Array.from(x.droppedRules),['warmup_seconds']);
+  assert.equal(x.teams.length,6);assert.equal(x.fixtures.length,10*3*5);assert.equal(x.roster.length,30);assert.equal(x.filled,30);
+  assert.ok(x.roster.some(r=>r.player==='Newbie One'&&r.playerId===''&&r.email==='n@x.com'));assert.throws(()=>c.rvLaunchPlan_(Object.assign({},d,{cfg:Object.assign({},d.cfg,{newComp:'x y'})}),null),/code/);});
+}
 console.log(n+' rollover checks passed');

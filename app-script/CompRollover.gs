@@ -2,12 +2,17 @@
 // and generate a round-robin draw. Pure functions (no database calls) so they can be unit tested.
 // Admin wrappers live in Security.gs; persistence and launch are in RolloverAdmin.gs.
 
+var RV_LINE_STEP = 3;         // rating gap between adjacent lines; performance (about +/-2.5) can only move players near a line boundary
 var RV_SHRINK_K = 3;          // a player needs ~3 rubbers before their own average outweighs the comp average
 
 function rvClamp_(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
 function rvR2_(v){return Math.round(v*100)/100;}
 
-// Rating on the individual-points scale (about 1 to 6). Average points per rubber dominates (75%),
+// Individual points are earned against opponents on the SAME line, so averages are only comparable within a line.
+// Strength index = line anchor + performance relative to that line's typical 3.5 average.
+function rvIndex_(perf,line){return rvR2_((5-(Number(line)||3))*RV_LINE_STEP+(perf-3.5));}
+
+// Performance on the individual-points scale (about 1 to 6). Average points per rubber dominates (75%),
 // then win rate (15%) and rally-point difference per rubber (10%); small samples are pulled toward the comp mean.
 function rvRatings_(standings){
  var inds=(standings&&standings.individuals)||[],played=inds.filter(function(p){return p.played>0;});
@@ -15,26 +20,23 @@ function rvRatings_(standings){
  return inds.map(function(p){
   var n=p.played||0,avg=n?p.points/n:mean,shrunk=(avg*n+mean*RV_SHRINK_K)/(n+RV_SHRINK_K);
   var win=n?p.won/n:0.5,rd=n?rvClamp_((p.rf-p.ra)/n,-10,10):0;
-  var rating=0.75*shrunk+0.15*(1+5*win)+0.10*(3.5+0.25*rd);
+  var perf=0.75*shrunk+0.15*(1+5*win)+0.10*(3.5+0.25*rd);
   var lc=p.lines||{},main=0,best=-1;Object.keys(lc).forEach(function(l){if(lc[l]>best){best=lc[l];main=Number(l);}});
   return {playerId:p.playerId,name:p.player,played:n,avg:rvR2_(avg),winPct:n?Math.round(100*win):null,rallyDiff:n?rvR2_((p.rf-p.ra)/n):null,
-   previousLine:main||null,previousTeam:p.team||'',rating:rvR2_(rating),confidence:n>=6?'high':(n>=3?'medium':'low')};
+   previousLine:main||null,previousTeam:p.team||'',perf:rvR2_(perf),rating:rvIndex_(perf,main),confidence:n>=6?'high':(n>=3?'medium':'low')};
  });
 }
 
-// nominees: [{key,playerId,name,rating,previousLine,previousTeam,confidence,isNew,expectedLine}]
-// New / unrated players: a nominated expectedLine borrows that line's average rating; otherwise the median, flagged.
+// nominees: [{key,playerId,name,rating,perf,previousLine,previousTeam,confidence,isNew,expectedLine}]
+// Players with no rating (new, or no rubbers last comp) are placed at their expected line (halves allowed, e.g. 2.5)
+// as an average performer there; with no expected line they go to the middle (line 3) and are flagged.
 function rvResolveRatings_(nominees,lines){
- var rated=nominees.filter(function(n){return typeof n.rating==='number'&&!n.isNew;});
- var byLine={};rated.forEach(function(n){if(n.previousLine){(byLine[n.previousLine]=byLine[n.previousLine]||[]).push(n.rating);}});
- var sorted=rated.map(function(n){return n.rating;}).sort(function(a,b){return a-b;}),median=sorted.length?sorted[Math.floor(sorted.length/2)]:3.5;
  nominees.forEach(function(n){
   n.notes=n.notes||[];
-  if(typeof n.rating==='number'&&n.rating>0&&!(n.isNew&&n.ratingSource==='unrated'))return;
-  var el=Number(n.expectedLine)||0,arr=byLine[el];
-  if(el&&arr&&arr.length){n.rating=rvR2_(arr.reduce(function(a,b){return a+b;},0)/arr.length);n.ratingSource='line';n.confidence='low';n.notes.push('Unrated: rated like an average line '+el+' player ('+n.rating+') from the expected line given.');}
-  else if(typeof n.manualRating==='number'){n.rating=n.manualRating;n.ratingSource='manual';n.confidence='low';n.notes.push('Unrated: using the rating you entered ('+n.rating+').');}
-  else{n.rating=rvR2_(median);n.ratingSource='unrated';n.confidence='low';n.notes.push('No rating or expected line: placed at the comp median ('+n.rating+'). Please set an expected line or rating.');}
+  if(typeof n.rating==='number'&&n.rating!==0&&n.ratingSource!=='unrated'&&n.ratingSource!=='line')return;
+  var el=Number(n.expectedLine)||0;
+  if(el>=1&&el<=5){n.rating=rvIndex_(3.5,el);n.ratingSource='line';n.confidence='low';n.notes.push('No rating yet: placed as an average line '+el+' player (rating '+n.rating+').');}
+  else{n.rating=rvIndex_(3.5,3);n.ratingSource='unrated';n.confidence='low';n.notes.push('No rating or expected line: placed mid-field (rating '+n.rating+'). Please set an expected line.');}
  });
  return nominees;
 }
@@ -75,7 +77,7 @@ function rvJustify_(nominees,result,cfg){
    var dir=s.line<n.previousLine?'up':'down';
    why.unshift('Moving '+dir+' from line '+n.previousLine+' to line '+s.line+'.');
    if(rank[n.key]===lo||rank[n.key]===hi)why.push('Close to the edge of the band: a small rating change would keep them on line '+n.previousLine+' or move the other way.');
-   if(n.previousAvg!=null)why.push('Averaged '+n.previousAvg+' points per rubber'+(n.previousLineAvgNote?' '+n.previousLineAvgNote:'')+'.');
+   if(n.previousAvg!=null)why.push('Averaged '+n.previousAvg+' points per rubber on line '+n.previousLine+(n.previousAvg>=4?' (above the typical 3.5 for a line)':(n.previousAvg<=3?' (below the typical 3.5 for a line)':''))+(n.played?' over '+n.played+' rubbers':'')+'.');
   }else if(n.previousLine)why.push('Stays on line '+s.line+'.');
   else why.push('New to the comp: no previous line.');
   (n.notes||[]).forEach(function(x){why.push(x);});

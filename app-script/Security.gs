@@ -110,6 +110,16 @@ function previewRoundOutput(){assertAdmin_();return previewRoundOutput_.apply(nu
 
 function sendRoundOutput(){assertAdmin_();return sendRoundOutput_.apply(null,arguments);}
 function publishTeamLadder(){assertAdmin_();return writeTeamLadder_.apply(null,arguments);}
+function rolloverLoadSource(){assertAdmin_();return rolloverLoadSource_.apply(null,arguments);}
+function rolloverGenerate(){assertAdmin_();return rolloverGenerate_.apply(null,arguments);}
+function rolloverEvaluate(){assertAdmin_();return rolloverEvaluate_.apply(null,arguments);}
+function rolloverSaveDraft(){assertAdmin_();return rolloverSaveDraft_.apply(null,arguments);}
+function rolloverListDrafts(){assertAdmin_();return rolloverListDrafts_.apply(null,arguments);}
+function rolloverLoadDraft(){assertAdmin_();return rolloverLoadDraft_.apply(null,arguments);}
+function rolloverDeleteDraft(){assertAdmin_();return rolloverDeleteDraft_.apply(null,arguments);}
+function rolloverLaunch(){assertAdmin_();try{return rolloverLaunch_.apply(null,arguments);}finally{bumpFxGen_();}}
+function getCompRules(){assertAdmin_();return getCompRules_.apply(null,arguments);}
+function saveCompRules(){assertAdmin_();try{return saveCompRules_.apply(null,arguments);}finally{bumpFxGen_();}}
 function findDuplicatePlayers(){assertAdmin_();return findDuplicatePlayers_.apply(null,arguments);}
 function previewPlayerMerge(){assertAdmin_();return previewPlayerMerge_.apply(null,arguments);}
 function mergePlayers(){assertAdmin_();try{return mergePlayers_.apply(null,arguments);}finally{bumpFxGen_();}}
