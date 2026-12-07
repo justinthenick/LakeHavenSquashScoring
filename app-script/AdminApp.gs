@@ -2040,7 +2040,7 @@ function buildCompetitionStandings_(data, rules){
    if(cell.kind==='value'){
     rb['ip'+side]=cell.value;var ti=side===1?t1:t2;
     var p=individuals[pid]||(individuals[pid]={playerId:pid,player:ps[pid]||pid,team:ti.team_name,played:0,won:0,lost:0,points:0,rf:0,ra:0,rd:0,lines:{}});
-    p.played++;p.points+=cell.value;if(g>opp)p.won++;else p.lost++;p.lines[f.line]=1;
+    p.played++;p.points+=cell.value;if(g>opp)p.won++;else p.lost++;p.lines[f.line]=(p.lines[f.line]||0)+1;
     var rp=rallyPoints_(m.score_line);p.rf+=rp[side-1];p.ra+=rp[2-side];
    }
   });rubbers.push(rb);
