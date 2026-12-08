@@ -23,7 +23,7 @@ function rvRatings_(standings){
   var perf=0.75*shrunk+0.15*(1+5*win)+0.10*(3.5+0.25*rd);
   var lc=p.lines||{},main=0,best=-1;Object.keys(lc).forEach(function(l){if(lc[l]>best){best=lc[l];main=Number(l);}});
   return {playerId:p.playerId,name:p.player,played:n,avg:rvR2_(avg),winPct:n?Math.round(100*win):null,rallyDiff:n?rvR2_((p.rf-p.ra)/n):null,
-   previousLine:main||null,previousTeam:p.team||'',perf:rvR2_(perf),rating:rvIndex_(perf,main),confidence:n>=6?'high':(n>=3?'medium':'low')};
+   previousLine:main||null,previousTeam:p.team||'',points:p.points,perf:rvR2_(perf),rating:rvIndex_(perf,main),confidence:n>=6?'high':(n>=3?'medium':'low')};
  });
 }
 
@@ -143,7 +143,8 @@ function rvFixtureRows_(comp,rounds,lines){
 function rvForcedLines_(nominees,cfg){
  var N=Math.max(0,Math.floor(Number(cfg.promo)||0)),L=Number(cfg.lines),forced={},byLine={};
  nominees.forEach(function(n){
-  var pl=Number(n.previousLine)||0,mv=n.ruleMove;
+  var pl=Number(n.previousLine)||0,mv=n.ruleMove,pin=Number(n.pinLine)||0;
+  if(pin>=1&&pin<=L){forced[n.key]={line:pin,why:pin===pl?'Kept on line '+pl+' by the admin.':(pin<pl?'Moved up from line '+pl+' to line '+pin:'Moved down from line '+pl+' to line '+pin)+' by the admin.'};return;}
   if(mv==='stay'&&pl){forced[n.key]={line:pl,why:'Kept on line '+pl+' by the admin.'};return;}
   if(mv==='up'&&pl){var u=Math.max(1,pl-1);forced[n.key]={line:u,why:u<pl?'Promoted from line '+pl+' to line '+u+' by the admin.':'Nominated for promotion but already on line 1.'};return;}
   if(mv==='down'&&pl){var d=Math.min(L,pl+1);forced[n.key]={line:d,why:d>pl?'Relegated from line '+pl+' to line '+d+' by the admin.':'Nominated for relegation but already on the last line.'};return;}

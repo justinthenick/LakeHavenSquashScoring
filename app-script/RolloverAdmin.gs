@@ -17,11 +17,14 @@ function rolloverLoadSource_(comp){
  var list=keys.filter(function(id){return contacts[id];}).map(function(id){
   var c=cand[id],r=rb[id],k=contacts[id],line=c.previousLine||(r&&r.previousLine)||null;
   var o={key:id,playerId:id,name:k.name,email:k.email||'',phone:k.phone||'',previousLine:line,previousTeam:c.previousTeam||'',role:c.role,returning:true,
-   played:r?r.played:0,avg:r&&r.played?r.avg:null,winPct:r?r.winPct:null,rallyDiff:r?r.rallyDiff:null,confidence:r?r.confidence:'low'};
+   points:r?r.points:null,played:r?r.played:0,avg:r&&r.played?r.avg:null,winPct:r?r.winPct:null,rallyDiff:r?r.rallyDiff:null,confidence:r?r.confidence:'low'};
   if(r&&r.played&&line){o.perf=r.perf;o.rating=rvIndex_(r.perf,line);o.previousAvg=r.avg;}
   else{o.expectedLine=line||'';o.ratingSource='unrated';}
   return o;});
- list.sort(function(a,b){return (a.previousLine||9)-(b.previousLine||9)||(b.rating||0)-(a.rating||0)||(a.name<b.name?-1:1);});
+ // finishing position within last season's line, on ladder points (ties share a position)
+ var grp={};list.forEach(function(p){if(p.previousLine&&p.played>0&&p.points!=null)(grp[p.previousLine]=grp[p.previousLine]||[]).push(p);});
+ Object.keys(grp).forEach(function(l){grp[l].forEach(function(p){p.finish=1+grp[l].filter(function(x){return x.points>p.points;}).length;p.lineSize=grp[l].length;});});
+ list.sort(function(a,b){return (a.previousLine||9)-(b.previousLine||9)||(a.finish||99)-(b.finish||99)||(b.rating||0)-(a.rating||0)||(a.name<b.name?-1:1);});
  var comps=sbGet_('comps','select=*&comp_ref=eq.'+encodeURIComponent(comp)),row=(comps.ok&&comps.data[0])||{};
  var rules={pointsToWin:row.points_per_game||15,winByTwo:!!row.win_by_two,bestOf:row.best_of||5,scanRequired:row.scan_required!==false,warmupSeconds:row.warmup_seconds==null?180:row.warmup_seconds};
  var lines=0;list.forEach(function(p){if(p.previousLine>lines)lines=p.previousLine;});
@@ -45,7 +48,7 @@ function rolloverGenerate_(cfg){
   var key=n.playerId?String(n.playerId):'new'+(i+1);if(seen[key])return;seen[key]=1;
   noms.push({key:key,playerId:n.playerId||'',name:name,email:String(n.email||'').trim(),phone:String(n.phone||'').trim(),isNew:!n.playerId,
    rating:typeof n.rating==='number'?n.rating:undefined,perf:n.perf,previousLine:n.previousLine||null,previousTeam:n.previousTeam||'',previousAvg:n.previousAvg==null?null:n.previousAvg,
-   played:n.played||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,ruleMove:n.ruleMove||'',notes:[]});
+   played:n.played||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,ruleMove:n.ruleMove||'',pinLine:n.pinLine||'',notes:[]});
  });
  if(noms.length<k.teams)throw new Error('Only '+noms.length+' players are nominated for '+k.teams+' teams.');
  rvResolveRatings_(noms,k.lines);

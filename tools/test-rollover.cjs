@@ -54,4 +54,10 @@ test('fixture rows use the existing id format',()=>{const rows=c.rvFixtureRows_(
   const o=ps.map(p=>Object.assign({},p));o[10].ruleMove='up';o[11].ruleMove='stay';const f=c.rvForcedLines_(o,{promo:0,lines:5});assert.equal(f[o[10].key].line,o[10].previousLine-1);assert.equal(f[o[11].key].line,o[11].previousLine);});
  test('promotion rule: new line-1 promotion and last-line relegation are ignored',()=>{const f=c.rvForcedLines_(ps,{promo:2,lines:5});assert.ok(!f['q0']&&!f['q1']);assert.ok(!f['q'+(4*T+6)]);assert.equal(f['q'+(T)].line,1);});
 }
+{
+ const mk2=(i,l,perf,extra)=>Object.assign({key:'z'+i,name:'Z'+i,previousLine:l,perf,rating:c.rvIndex_(perf,l),played:8,previousAvg:perf},extra||{});
+ const ps=[mk2(0,2,4,{pinLine:'1'}),mk2(1,2,3,{pinLine:'2'}),mk2(2,3,3,{pinLine:'5'}),mk2(3,3,3)];
+ const f=c.rvForcedLines_(ps,{promo:0,lines:5});
+ test('expected-line pin forces that line (up, same, down), unpinned players are free',()=>{assert.equal(f.z0.line,1);assert.match(f.z0.why,/up from line 2/);assert.equal(f.z1.line,2);assert.equal(f.z2.line,5);assert.match(f.z2.why,/down from line 3/);assert.ok(!f.z3);});
+}
 console.log(n+' rollover checks passed');
