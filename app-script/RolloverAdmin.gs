@@ -45,7 +45,7 @@ function rolloverGenerate_(cfg){
   var key=n.playerId?String(n.playerId):'new'+(i+1);if(seen[key])return;seen[key]=1;
   noms.push({key:key,playerId:n.playerId||'',name:name,email:String(n.email||'').trim(),phone:String(n.phone||'').trim(),isNew:!n.playerId,
    rating:typeof n.rating==='number'?n.rating:undefined,perf:n.perf,previousLine:n.previousLine||null,previousTeam:n.previousTeam||'',previousAvg:n.previousAvg==null?null:n.previousAvg,
-   played:n.played||0,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,notes:[]});
+   played:n.played||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,notes:[]});
  });
  if(noms.length<k.teams)throw new Error('Only '+noms.length+' players are nominated for '+k.teams+' teams.');
  rvResolveRatings_(noms,k.lines);
