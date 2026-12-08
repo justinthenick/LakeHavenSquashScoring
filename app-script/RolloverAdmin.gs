@@ -45,11 +45,13 @@ function rolloverGenerate_(cfg){
   var key=n.playerId?String(n.playerId):'new'+(i+1);if(seen[key])return;seen[key]=1;
   noms.push({key:key,playerId:n.playerId||'',name:name,email:String(n.email||'').trim(),phone:String(n.phone||'').trim(),isNew:!n.playerId,
    rating:typeof n.rating==='number'?n.rating:undefined,perf:n.perf,previousLine:n.previousLine||null,previousTeam:n.previousTeam||'',previousAvg:n.previousAvg==null?null:n.previousAvg,
-   played:n.played||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,notes:[]});
+   played:n.played||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,ruleMove:n.ruleMove||'',notes:[]});
  });
  if(noms.length<k.teams)throw new Error('Only '+noms.length+' players are nominated for '+k.teams+' teams.');
  rvResolveRatings_(noms,k.lines);
- var res=rvBuildTeams_(noms,k);
+ var forced=rvForcedLines_(noms,{promo:cfg.promo,lines:k.lines});
+ noms.forEach(function(n){if(forced[n.key]){n.forcedMove=true;n.notes.push(forced[n.key].why);}});
+ var res=rvBuildTeams_(noms,k,forced);
  var rounds=rvSchedule_(res.teams.map(function(t){return t.no;}),k.cycles,cfg.startDate,{skipDates:cfg.skipDates||[]});
  return rvDraftView_({cfg:cfg,nominees:noms,teams:res.teams,subs:res.subs,notes:res.notes,rounds:rounds});
 }

@@ -43,24 +43,42 @@ function rvResolveRatings_(nominees,lines){
 
 // Teams x lines. Players ranked by rating fill line bands in order (line 1 = strongest), then each band is
 // spread across teams (snake order) and improved by swapping players within a line until team totals are as even as possible.
-function rvBuildTeams_(nominees,cfg){
+function rvBuildTeams_(nominees,cfg,forced){
  var T=Number(cfg.teams),L=Number(cfg.lines);
  if(!(T>=2)||!(L>=1))throw new Error('Choose at least 2 teams and 1 line.');
+ forced=forced||{};
  var ps=nominees.slice().sort(function(a,b){return b.rating-a.rating||(a.name<b.name?-1:1);}),slots=T*L,notes=[];
- var placed=ps.slice(0,slots),subs=ps.slice(slots);
+ // surplus players (beyond the slots) are the lowest rated, but a player with a forced line is never dropped
+ var placed=ps.slice(),subs=[];
+ for(var di=placed.length-1;di>=0&&placed.length>slots;di--){if(!forced[placed[di].key]){subs.unshift(placed[di]);placed.splice(di,1);}}
+ if(placed.length>slots){subs=placed.slice(slots).concat(subs);placed=placed.slice(0,slots);}
  if(subs.length)notes.push(subs.length+' player(s) beyond '+slots+' slots were not placed and are listed as substitutes (the lowest rated): '+subs.map(function(p){return p.name;}).join(', ')+'.');
  if(placed.length<slots)notes.push((slots-placed.length)+' slot(s) are empty. Add players or reduce teams/lines.');
- var bands=[];for(var l=0;l<L;l++)bands.push(placed.slice(l*T,(l+1)*T));
- var grid=[];for(var t=0;t<T;t++)grid.push([]);               // grid[team][line]
- bands.forEach(function(b,l){b.forEach(function(p,i){var round=Math.floor(i/T),pos=i%T,team=(round+l)%2===0?pos:T-1-pos;grid[team][l]=p;});});
+ // forced players take a place in their target line first; everyone else fills the remaining places by rating, strongest line first
+ var bands=[];for(var l=0;l<L;l++)bands.push([]);
+ var free=[];
+ placed.forEach(function(p){var f=forced[p.key];if(f){var t0=Math.max(1,Math.min(L,Number(f.line)||1))-1,tl=t0;
+   if(bands[tl].length>=T){var best=-1;for(var d=1;d<L&&best<0;d++){if(tl-d>=0&&bands[tl-d].length<T)best=tl-d;else if(tl+d<L&&bands[tl+d].length<T)best=tl+d;}tl=best<0?t0:best;}
+   if(bands[tl].length<T)bands[tl].push(p);else free.push(p);}else free.push(p);});
+ free.forEach(function(p){for(var l=0;l<L;l++){if(bands[l].length<T){bands[l].push(p);break;}}});
+ bands.forEach(function(b){b.sort(function(a,b2){return b2.rating-a.rating||(a.name<b2.name?-1:1);});});
+ function snake(){var g=[];for(var t=0;t<T;t++)g.push([]);
+  bands.forEach(function(bd,l){bd.forEach(function(p,i){var round=Math.floor(i/T),pos=i%T,team=(round+l)%2===0?pos:T-1-pos;g[team][l]=p;});});return g;}
+ function costOf(g){var tot=[],m=0,t;for(t=0;t<T;t++){tot[t]=g[t].reduce(function(a,p){return a+(p?p.rating:0);},0);m+=tot[t];}m/=T;return tot.reduce(function(a,v){return a+(v-m)*(v-m);},0);}
+ function descend(g){var improved=true,guard=0;
+  while(improved&&guard++<60){improved=false;
+   for(var line=0;line<L;line++)for(var a=0;a<T;a++)for(var b=a+1;b<T;b++){
+    if(!g[a][line]||!g[b][line])continue;var before=costOf(g),x=g[a][line];g[a][line]=g[b][line];g[b][line]=x;
+    if(costOf(g)<before-1e-9)improved=true;else{x=g[a][line];g[a][line]=g[b][line];g[b][line]=x;}}}
+  return costOf(g);}
+ // deterministic restarts (seeded) so one poor local optimum cannot leave a team much stronger than the rest
+ var seed=12345;function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+ var grid=snake(),bestCost=descend(grid),restarts=T*L>=12?150:20;
+ for(var rs=0;rs<restarts&&bestCost>1e-9;rs++){
+  var g=snake();
+  for(var ln=0;ln<L;ln++){for(var i2=T-1;i2>0;i2--){var j2=Math.floor(rnd()*(i2+1)),tmp=g[i2][ln];g[i2][ln]=g[j2][ln];g[j2][ln]=tmp;}}
+  var c2=descend(g);if(c2<bestCost-1e-9){bestCost=c2;grid=g;}}
  function total(t){return grid[t].reduce(function(a,p){return a+(p?p.rating:0);},0);}
- function cost(){var tot=[],m=0,t;for(t=0;t<T;t++){tot[t]=total(t);m+=tot[t];}m/=T;return tot.reduce(function(a,v){return a+(v-m)*(v-m);},0);}
- var improved=true,guard=0;
- while(improved&&guard++<50){improved=false;
-  for(var line=0;line<L;line++)for(var a=0;a<T;a++)for(var b=a+1;b<T;b++){
-   if(!grid[a][line]||!grid[b][line])continue;var before=cost(),x=grid[a][line];grid[a][line]=grid[b][line];grid[b][line]=x;
-   if(cost()<before-1e-9)improved=true;else{x=grid[a][line];grid[a][line]=grid[b][line];grid[b][line]=x;}}
- }
  var teams=[];for(var i=0;i<T;i++){teams.push({no:i+1,name:'Team '+(i+1),slots:grid[i].map(function(p,l){return {line:l+1,key:p?p.key:null};}),total:rvR2_(total(i))});}
  return {teams:teams,subs:subs.map(function(p){return p.key;}),notes:notes};
 }
@@ -72,11 +90,11 @@ function rvJustify_(nominees,result,cfg){
  var out={};
  result.teams.forEach(function(t){t.slots.forEach(function(s){
   var n=s.key&&byKey[s.key];if(!n)return;
-  var lo=(s.line-1)*T+1,hi=s.line*T,why=['Rated '+n.rating+', ranked #'+rank[n.key]+' of '+nominees.length+'. Line '+s.line+' covers ranks '+lo+'–'+hi+'.'];
+  var lo=(s.line-1)*T+1,hi=s.line*T,why=['Rated '+n.rating+', ranked #'+rank[n.key]+' of '+nominees.length+'.'];
   if(n.previousLine&&n.previousLine!==s.line){
    var dir=s.line<n.previousLine?'up':'down';
    why.unshift('Moving '+dir+' from line '+n.previousLine+' to line '+s.line+'.');
-   if(rank[n.key]===lo||rank[n.key]===hi)why.push('Close to the edge of the band: a small rating change would keep them on line '+n.previousLine+' or move the other way.');
+   if(!n.forcedMove&&(rank[n.key]===lo||rank[n.key]===hi))why.push('Close to the edge of the band: a small rating change would keep them on line '+n.previousLine+' or move the other way.');
    if(n.previousAvg!=null)why.push('Averaged '+n.previousAvg+' points per rubber on line '+n.previousLine+(n.previousAvg>=4?' (above the typical 3.5 for a line)':(n.previousAvg<=3?' (below the typical 3.5 for a line)':''))+(n.played?' over '+n.played+' rubbers':'')+'.');
   }else if(n.previousLine)why.push('Stays on line '+s.line+'.');
   else why.push('New to the comp: no previous line.');
@@ -117,4 +135,25 @@ function rvSchedule_(teamNos,cycles,startDate,opts){
 function rvFixtureRows_(comp,rounds,lines){
  var rows=[];rounds.forEach(function(rd){rd.ties.forEach(function(t,ti){for(var l=1;l<=lines;l++)rows.push({fixture_id:comp+'-R'+rd.round+'-L'+l+'-M'+(ti+1),round:rd.round,line:l,scheduled:rd.date,team1No:t.team1,team2No:t.team2});});});
  return rows;
+}
+
+// Promotion / relegation rule. Per previous line, the top N performers (by performance against that line) move up one
+// line and the bottom N move down one (line 1 winners and the last line's losers stay). Admin overrides per player:
+// ruleMove 'up' | 'down' | 'stay'. Only players with at least 3 rubbers are ranked automatically.
+function rvForcedLines_(nominees,cfg){
+ var N=Math.max(0,Math.floor(Number(cfg.promo)||0)),L=Number(cfg.lines),forced={},byLine={};
+ nominees.forEach(function(n){
+  var pl=Number(n.previousLine)||0,mv=n.ruleMove;
+  if(mv==='stay'&&pl){forced[n.key]={line:pl,why:'Kept on line '+pl+' by the admin.'};return;}
+  if(mv==='up'&&pl){var u=Math.max(1,pl-1);forced[n.key]={line:u,why:u<pl?'Promoted from line '+pl+' to line '+u+' by the admin.':'Nominated for promotion but already on line 1.'};return;}
+  if(mv==='down'&&pl){var d=Math.min(L,pl+1);forced[n.key]={line:d,why:d>pl?'Relegated from line '+pl+' to line '+d+' by the admin.':'Nominated for relegation but already on the last line.'};return;}
+  if(N&&pl&&n.perf!=null&&n.played>=3&&n.previousAvg!=null)(byLine[pl]=byLine[pl]||[]).push(n);
+ });
+ Object.keys(byLine).forEach(function(k){
+  var l=Number(k),arr=byLine[k].sort(function(a,b){return b.perf-a.perf||(a.name<b.name?-1:1);}),c=Math.min(N,Math.floor(arr.length/2));
+  function stat(n){return n.previousAvg+' avg, '+(n.winPct!=null?n.winPct+'% won, ':'')+n.played+' rubbers';}
+  arr.slice(0,c).forEach(function(n){if(l>1)forced[n.key]={line:l-1,why:'Promoted from line '+l+' to line '+(l-1)+': one of the top '+c+' performers on line '+l+' last season ('+stat(n)+').'};});
+  arr.slice(arr.length-c).forEach(function(n){if(l<L)forced[n.key]={line:l+1,why:'Relegated from line '+l+' to line '+(l+1)+': one of the bottom '+c+' performers on line '+l+' last season ('+stat(n)+').'};});
+ });
+ return forced;
 }

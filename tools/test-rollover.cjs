@@ -39,4 +39,19 @@ test('fixture rows use the existing id format',()=>{const rows=c.rvFixtureRows_(
   assert.equal(x.teams.length,6);assert.equal(x.fixtures.length,10*3*5);assert.equal(x.roster.length,30);assert.equal(x.filled,30);
   assert.ok(x.roster.some(r=>r.player==='Newbie One'&&r.playerId===''&&r.email==='n@x.com'));assert.throws(()=>c.rvLaunchPlan_(Object.assign({},d,{cfg:Object.assign({},d.cfg,{newComp:'x y'})}),null),/code/);});
 }
+{
+ const T=7,mkp=(i,line,perf)=>({key:'q'+i,playerId:'Q'+i,name:'Q '+i,previousLine:line,perf,rating:c.rvIndex_(perf,line),played:8,previousAvg:perf,winPct:50});
+ const ps=[];for(let l=1;l<=5;l++)for(let j=0;j<T;j++)ps.push(mkp((l-1)*T+j,l,5.5-j*0.5));       // within a line: j=0 best ... j=6 worst
+ const forced=c.rvForcedLines_(ps,{promo:1,lines:5}),r=c.rvBuildTeams_(ps,{teams:T,lines:5},forced);
+ const lineOf={};r.teams.forEach(t=>t.slots.forEach(s=>lineOf[s.key]=s.line));
+ test('promotion rule: best of each line moves up, worst moves down, ends stay',()=>{
+  assert.equal(lineOf['q'+(2*T+0)],2);assert.equal(lineOf['q'+(2*T+6)],4);   // line 3 best -> 2, worst -> 4
+  assert.equal(lineOf['q0'],1);assert.equal(lineOf['q'+(4*T+6)],5);          // line 1 best stays, line 5 worst stays
+  assert.equal(lineOf['q'+(T+0)],1);assert.equal(lineOf['q'+(3*T+6)],5);});
+ test('promotion rule: every line still has one player per team',()=>{for(let l=1;l<=5;l++)assert.equal(r.teams.filter(t=>t.slots[l-1].key).length,T);assert.equal(Object.keys(lineOf).length,35);});
+ test('promotion rule: teams still balanced',()=>{assert.ok(c.rvBalance_(ps,r).worstTeamGapPct<3,'gap '+c.rvBalance_(ps,r).worstTeamGapPct);});
+ test('promotion rule off: nobody is forced; admin overrides work',()=>{assert.equal(Object.keys(c.rvForcedLines_(ps,{promo:0,lines:5})).length,0);
+  const o=ps.map(p=>Object.assign({},p));o[10].ruleMove='up';o[11].ruleMove='stay';const f=c.rvForcedLines_(o,{promo:0,lines:5});assert.equal(f[o[10].key].line,o[10].previousLine-1);assert.equal(f[o[11].key].line,o[11].previousLine);});
+ test('promotion rule: new line-1 promotion and last-line relegation are ignored',()=>{const f=c.rvForcedLines_(ps,{promo:2,lines:5});assert.ok(!f['q0']&&!f['q1']);assert.ok(!f['q'+(4*T+6)]);assert.equal(f['q'+(T)].line,1);});
+}
 console.log(n+' rollover checks passed');
