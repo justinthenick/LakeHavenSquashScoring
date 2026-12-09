@@ -144,6 +144,7 @@
       <button class="tab" data-tab="results">Results</button>
       <button class="tab" data-tab="onboard">Onboard</button>
       <button class="tab" data-tab="rollover">Season rollover</button>
+      <button class="tab" data-tab="finals">Finals</button>
       <button class="tab" data-tab="subs">Subs</button>
       <button class="tab" data-tab="unavail">Player availability</button>
       <button class="tab" data-tab="courts">Venues &amp; courts</button>
@@ -305,6 +306,23 @@
     </div>
   </section>
 
+  <section class="tabpanel" id="tab-finals">
+    <div class="card">
+      <div class="eyebrow" style="margin-bottom:8px">Finals — nominate which teams meet on which dates</div>
+      <p class="hint">Finals run as their own comp, copied from the season comp (same teams, players, subs and scoring rules). Season ladders and next season’s ratings are never affected. Choose each tie’s date and teams; add later weeks as results come in.</p>
+      <div class="row"><div style="flex:1;min-width:220px"><label class="f">Season comp</label><select id="fnSource" style="width:100%"><option value="">Loading comps…</option></select></div><button class="cta" id="fnLoad" type="button">Suggest from ladder</button></div>
+      <p id="fnStatus" class="hint" role="status" aria-live="polite"></p>
+      <div id="fnExisting"></div>
+    </div>
+    <div class="card" id="fnBuildCard" style="display:none">
+      <div class="eyebrow" style="margin-bottom:8px" id="fnBuildTitle">New finals comp</div>
+      <div class="row" id="fnNewRow"><div><label class="f">Finals comp code</label><input id="fnCode" style="width:150px" placeholder="e.g. MPM2026F"></div><div style="flex:1;min-width:200px"><label class="f">Name</label><input id="fnName" style="width:100%" placeholder="e.g. 2026 Finals"></div></div>
+      <div id="fnLadder" class="hint" style="margin:8px 0"></div>
+      <table class="tbl" style="width:100%"><thead><tr><th>Date</th><th>Team A</th><th>Team B</th><th>Label</th><th></th></tr></thead><tbody id="fnTies"></tbody></table>
+      <div class="row" style="margin-top:8px"><button class="ghost" id="fnAdd" type="button">Add tie</button><button class="cta" id="fnGo" type="button">Create finals comp</button></div>
+      <p id="fnMsg" class="hint" role="status" aria-live="polite"></p>
+    </div>
+  </section>
   <section class="tabpanel" id="tab-subs">
     <div class="card">
       <div class="eyebrow" style="margin-bottom:8px">Subs &amp; fill-ins</div>
@@ -387,6 +405,7 @@ function switchTab(id){
   if(id==='results'){loadMrRounds();loadOutputConfig();}
   if(id==='onboard')renderOnboardTab();
   if(id==='rollover')renderRolloverTab();
+  if(id==='finals')renderFinalsTab();
   if(id==='admins')loadAdminAccess();
   if(id==='players'){fillPmList_();if(!PM.scanned)pmScan();}
   if(id==='unavail')loadUnavailability();
@@ -1828,6 +1847,50 @@ $('rcSave').onclick=function(){var c=$('comp').value;if(!c){$('rcStatus').textCo
   if(!confirm('Change the scoring rules for '+c+'? Matches scored after this use the new rules.'))return;
   google.script.run.withSuccessHandler(function(){$('rcStatus').textContent='Rules saved for '+c+'.';}).withFailureHandler(function(e){$('rcStatus').textContent=e.message;})
    .saveCompRules(c,{pointsToWin:Number($('rcPts').value),bestOf:Number($('rcBest').value),winByTwo:$('rcWbt').checked,scanRequired:$('rcScan').checked,warmupSeconds:Math.round(Number($('rcWarm').value||0)*60)});};
+
+/* ---- finals ---- */
+var FN={loaded:false,teams:[],ties:[],mode:'new',comp:''};
+function renderFinalsTab(){
+  if(FN.loaded)return;FN.loaded=true;
+  google.script.run.withSuccessHandler(function(list){var sel=$('fnSource');
+    sel.innerHTML=(list&&list.length)?list.map(function(c){return '<option value="'+esc(c.code)+'">'+esc(c.name)+(c.active?'':' (inactive)')+'</option>';}).join(''):'<option value="">No comps found</option>';
+    fnExisting();
+  }).withFailureHandler(function(){FN.loaded=false;$('fnSource').innerHTML='<option value="">Couldn’t load comps</option>';}).getAllComps();
+}
+function fnExisting(){google.script.run.withSuccessHandler(function(r){var f=(r&&r.finals)||[];
+  $('fnExisting').innerHTML=f.length?'<div class="eyebrow" style="margin:10px 0 4px">Finals comps</div>'+f.map(function(x){return '<div style="margin:6px 0"><b>'+esc(x.comp)+'</b> <span class="muted">from '+esc(x.source||'')+'</span> <button class="ghost" data-fnopen="'+esc(x.comp)+'" type="button">Open</button></div>';}).join('')+'<div id="fnView"></div>':'';
+}).withFailureHandler(function(){}).finalsList();}
+function fnTeamOpts(sel){return FN.teams.map(function(t){return '<option value="'+t.no+'"'+(String(sel)===String(t.no)?' selected':'')+'>'+esc(t.name)+'</option>';}).join('');}
+function fnRender(){
+  $('fnTies').innerHTML=FN.ties.map(function(t,i){return '<tr><td><input type="date" data-fnf="date" data-i="'+i+'" value="'+esc(t.date||'')+'"></td><td><select data-fnf="team1No" data-i="'+i+'">'+fnTeamOpts(t.team1No)+'</select></td><td><select data-fnf="team2No" data-i="'+i+'">'+fnTeamOpts(t.team2No)+'</select></td><td><input data-fnf="label" data-i="'+i+'" value="'+esc(t.label||'')+'" placeholder="e.g. Semi Final 1" style="width:100%"></td><td><button class="ghost" data-fndel="'+i+'" type="button">Remove</button></td></tr>';}).join('')||'<tr><td colspan="5" class="muted">No ties yet.</td></tr>';
+}
+$('fnTies').onchange=function(e){var f=e.target.getAttribute('data-fnf'),i=e.target.getAttribute('data-i');if(!f)return;FN.ties[+i][f]=(f==='team1No'||f==='team2No')?+e.target.value:e.target.value;};
+$('fnTies').oninput=function(e){if(e.target.getAttribute('data-fnf')==='label')FN.ties[+e.target.getAttribute('data-i')].label=e.target.value;};
+$('fnTies').onclick=function(e){var d=e.target.getAttribute('data-fndel');if(d!=null){FN.ties.splice(+d,1);fnRender();}};
+$('fnAdd').onclick=function(){var last=FN.ties[FN.ties.length-1]||{};FN.ties.push({date:last.date||'',team1No:FN.teams[0]&&FN.teams[0].no,team2No:FN.teams[1]&&FN.teams[1].no,label:''});fnRender();};
+$('fnLoad').onclick=function(){var c=$('fnSource').value;if(!c){alert('Choose the season comp.');return;}
+  var b=this;b.disabled=true;$('fnStatus').textContent='Reading the ladder…';
+  google.script.run.withSuccessHandler(function(r){b.disabled=false;FN.mode='new';FN.comp='';FN.src=r.comp;
+    FN.teams=r.ranked.map(function(t){return {no:t.teamNo,name:t.team};}).sort(function(a,b){return a.no-b.no;});
+    FN.ties=r.ties.map(function(t){return {date:'',team1No:t.team1No,team2No:t.team2No,label:t.label};});
+    $('fnLadder').innerHTML='<b>Ladder:</b> '+r.ranked.map(function(t){return t.rank+'. '+esc(t.team)+(t.tied?' (tied)':'');}).join(' &nbsp; ')+(r.byes.length?'<br><b>Bye:</b> '+r.byes.map(function(t){return esc(t.team);}).join(', ')+' — add their tie once the first week is played.':'');
+    $('fnBuildTitle').textContent='New finals comp';$('fnNewRow').style.display='';$('fnGo').textContent='Create finals comp';
+    $('fnCode').value=c.replace(/[^A-Za-z0-9_-]/g,'')+'F';$('fnName').value='';$('fnStatus').textContent='Pairings suggested from the final ladder. Set the date and change anything you need.';
+    $('fnBuildCard').style.display='';$('fnMsg').textContent='';fnRender();
+  }).withFailureHandler(function(e){b.disabled=false;$('fnStatus').textContent=e.message;}).finalsSuggest(c);};
+$('fnGo').onclick=function(){var b=this;b.disabled=true;$('fnMsg').textContent='Saving…';
+  var done=function(r){b.disabled=false;$('fnMsg').textContent='Done: '+r.ties+' tie(s), '+r.fixtures+' rubbers. Players are on the scorer for those dates.';FN.ties=[];fnRender();fnExisting();if(FN.mode==='add')fnOpen(FN.comp);else{FN.mode='add';FN.comp=r.comp;}};
+  var fail=function(e){b.disabled=false;$('fnMsg').textContent=e.message;};
+  if(FN.mode==='add')google.script.run.withSuccessHandler(done).withFailureHandler(fail).finalsAddTies(FN.comp,FN.ties,'');
+  else google.script.run.withSuccessHandler(done).withFailureHandler(fail).finalsCreate({sourceComp:FN.src,newComp:$('fnCode').value.trim(),name:$('fnName').value.trim(),ties:FN.ties});};
+function fnOpen(comp){$('fnStatus').textContent='Opening '+comp+'…';
+  google.script.run.withSuccessHandler(function(r){FN.mode='add';FN.comp=comp;FN.teams=r.teams;FN.ties=[];
+    var v=$('fnView');if(v)v.innerHTML='<table class="tbl" style="width:100%;margin-top:8px"><thead><tr><th>Date</th><th>Tie</th><th>Rubbers</th><th>Result</th></tr></thead><tbody>'+(r.ties.map(function(t){
+      var res=t.complete?(t.winner?'<b>'+esc(t.winner)+'</b> won'+(t.decidedBy&&t.decidedBy!=='rubbers'?' on '+t.decidedBy:'')+(t.loser?' <span class="muted">(loser: '+esc(t.loser)+')</span>':''):'Level — decide it'):(t.played?t.played+' of '+t.expected+' played':'Not started');
+      return '<tr><td>'+esc(t.date)+'</td><td>'+(t.label?'<b>'+esc(t.label)+'</b><br>':'')+esc(t.team1)+' v '+esc(t.team2)+'</td><td>'+t.rubbers1+' – '+t.rubbers2+'</td><td>'+res+'</td></tr>';}).join('')||'<tr><td colspan="4" class="muted">No ties.</td></tr>')+'</tbody></table>';
+    $('fnBuildTitle').textContent='Add ties to '+comp;$('fnNewRow').style.display='none';$('fnLadder').innerHTML='';$('fnGo').textContent='Add ties';$('fnBuildCard').style.display='';$('fnMsg').textContent='';$('fnStatus').textContent='';fnRender();
+  }).withFailureHandler(function(e){$('fnStatus').textContent=e.message;}).finalsView(comp);}
+$('fnExisting').onclick=function(e){var o=e.target.getAttribute('data-fnopen');if(o)fnOpen(o);};
 </script>
 </body>
 </html>

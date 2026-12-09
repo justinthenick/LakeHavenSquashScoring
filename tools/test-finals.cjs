@@ -1,0 +1,36 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const c={};vm.createContext(c);
+vm.runInContext("function rallyPoints_(line){var m=String(line||'').match(/\\(([^)]*)\\)/),a=0,b=0;if(!m)return [0,0];m[1].split(',').forEach(function(g){var x=g.match(/^\\s*(\\d+)\\s*[-\\u2013]\\s*(\\d+)\\s*$/);if(x){a+=Number(x[1]);b+=Number(x[2]);}});return [a,b];}",c);
+vm.runInContext(fs.readFileSync('app-script/FinalsAdmin.gs','utf8'),c);
+let n=0;function test(name,f){f();console.log('PASS '+name);n++;}
+const r7=['Wyoming','Blackwall','Long Jetty','Gosford','Killarney','Erina','Terrigal'].map((t,i)=>({teamNo:i+1,team:t}));
+test('7 teams: 1v4, 2v3, 5v6, 7th has the bye',()=>{const s=c.fnSuggestTies_(r7);assert.deepEqual(s.ties.map(t=>[t.team1No,t.team2No]),[[1,4],[2,3],[5,6]]);assert.deepEqual(s.byes.map(b=>b.teamNo),[7]);});
+test('6 and 8 teams pair with no bye; 2 teams go straight to a final',()=>{assert.equal(c.fnSuggestTies_(r7.slice(0,6)).byes.length,0);assert.equal(c.fnSuggestTies_(r7.slice(0,6)).ties.length,3);assert.equal(c.fnSuggestTies_(r7.concat({teamNo:8,team:'H'})).ties.length,4);const f=c.fnSuggestTies_(r7.slice(0,2));assert.deepEqual([f.ties[0].team1No,f.ties[0].team2No],[1,2]);});
+const nos=[1,2,3,4,5,6,7];
+test('validation: dates, teams, self-play, double booking on a date',()=>{
+ const ok=[{date:'2027-09-02',team1No:1,team2No:4},{date:'2027-09-02',team1No:2,team2No:3}];assert.equal(c.fnCheckTies_(ok,nos,[]).length,2);
+ assert.throws(()=>c.fnCheckTies_([],nos,[]),/at least one/);
+ assert.throws(()=>c.fnCheckTies_([{date:'',team1No:1,team2No:2}],nos,[]),/date/);
+ assert.throws(()=>c.fnCheckTies_([{date:'2027-09-02',team1No:1,team2No:9}],nos,[]),/two teams/);
+ assert.throws(()=>c.fnCheckTies_([{date:'2027-09-02',team1No:1,team2No:1}],nos,[]),/itself/);
+ assert.throws(()=>c.fnCheckTies_([{date:'2027-09-02',team1No:1,team2No:2},{date:'2027-09-02',team1No:2,team2No:3}],nos,[]),/already playing/);
+ assert.throws(()=>c.fnCheckTies_([{date:'2027-09-02',team1No:5,team2No:6}],nos,[{date:'2027-09-02',team1No:5,team2No:1}]),/already playing/);
+ assert.doesNotThrow(()=>c.fnCheckTies_([{date:'2027-09-09',team1No:5,team2No:1}],nos,[{date:'2027-09-02',team1No:5,team2No:1}]));});
+test('fixture rows: one round per date, tie numbers per round, 5 lines each, standard ids',()=>{
+ const t=c.fnCheckTies_([{date:'2027-09-02',team1No:1,team2No:4,label:'SF1'},{date:'2027-09-02',team1No:2,team2No:3},{date:'2027-09-02',team1No:5,team2No:6}],nos,[]);
+ const p=c.fnFixtureRows_('FIN',t,5,[]);assert.equal(p.rows.length,15);assert.ok(p.rows.every(r=>r.round===1));
+ assert.deepEqual(p.placed.map(x=>x.tie),[1,2,3]);assert.ok(p.rows.some(r=>r.fixture_id==='FIN-R1-L5-M3'&&r.team1No===5&&r.team2No===6));
+ const q=c.fnFixtureRows_('FIN',[{date:'2027-09-09',team1No:1,team2No:2,label:'GF'},{date:'2027-09-02',team1No:7,team2No:4,label:'7v4'}],5,p.placed);
+ assert.equal(q.placed[0].round,2);assert.equal(q.placed[1].round,1);assert.equal(q.placed[1].tie,4);assert.ok(q.rows.some(r=>r.fixture_id==='FIN-R1-L1-M4'));assert.ok(q.rows.some(r=>r.fixture_id==='FIN-R2-L1-M1'));});
+const fx=[];for(let l=1;l<=5;l++)fx.push({fixture_id:'F-R1-L'+l+'-M1',round:1,team1_id:'A',team2_id:'B'});
+const m=(l,g1,g2,sl)=>({fixture_id:'F-R1-L'+l+'-M1',games_p1:g1,games_p2:g2,score_line:sl});
+test('tie winner by rubbers; incomplete tie has no winner',()=>{
+ let r=c.fnTieResults_(fx,[m(1,3,0,''),m(2,3,1,''),m(3,0,3,'')])[0];assert.equal(r.complete,false);assert.equal(r.winner,null);assert.equal(r.r1,2);
+ r=c.fnTieResults_(fx,[m(1,3,0,''),m(2,3,1,''),m(3,0,3,''),m(4,3,2,''),m(5,1,3,'')])[0];assert.equal(r.complete,true);assert.equal(r.winner,1);assert.equal(r.decidedBy,'rubbers');});
+test('level on rubbers (walkover) falls to games, then rally points; truly level has no winner',()=>{
+ const base=[m(1,3,0,'3-0 (11-5, 11-5, 11-5)'),m(2,0,3,'0-3 (5-11, 5-11, 5-11)')];
+ const f2=fx.slice(0,2);let r=c.fnTieResults_(f2,base)[0];assert.equal(r.winner,null);assert.equal(r.level||r.complete,true);
+ r=c.fnTieResults_(f2,[m(1,3,1,'3-1 (11-5, 9-11, 11-5, 11-5)'),m(2,1,3,'1-3 (5-11, 11-9, 5-11, 5-11)')])[0];assert.equal(r.r1,1);assert.equal(r.r2,1);assert.equal(r.g1,4);assert.equal(r.g2,4);assert.equal(r.rp1,68);
+ assert.equal(r.winner,r.rp1>r.rp2?1:r.rp1<r.rp2?2:null);assert.equal(r.decidedBy,r.winner?'rally points':'');
+ r=c.fnTieResults_(f2,[m(1,3,0,'3-0 (11-5, 11-5, 11-5)'),m(2,0,0,'Walkover')])[0];assert.equal(r.winner,1);});
+console.log(n+' tests');

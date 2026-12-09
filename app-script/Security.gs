@@ -118,6 +118,11 @@ function rolloverListDrafts(){assertAdmin_();return rolloverListDrafts_.apply(nu
 function rolloverLoadDraft(){assertAdmin_();return rolloverLoadDraft_.apply(null,arguments);}
 function rolloverDeleteDraft(){assertAdmin_();return rolloverDeleteDraft_.apply(null,arguments);}
 function rolloverLaunch(){assertAdmin_();try{return rolloverLaunch_.apply(null,arguments);}finally{bumpFxGen_();}}
+function finalsSuggest(){assertAdmin_();return finalsSuggest_.apply(null,arguments);}
+function finalsList(){assertAdmin_();return finalsList_.apply(null,arguments);}
+function finalsView(){assertAdmin_();return finalsView_.apply(null,arguments);}
+function finalsCreate(){assertAdmin_();try{return finalsCreate_.apply(null,arguments);}finally{bumpFxGen_();}}
+function finalsAddTies(){assertAdmin_();try{return finalsAddTies_.apply(null,arguments);}finally{bumpFxGen_();}}
 function getCompRules(){assertAdmin_();return getCompRules_.apply(null,arguments);}
 function saveCompRules(){assertAdmin_();try{return saveCompRules_.apply(null,arguments);}finally{bumpFxGen_();}}
 function findDuplicatePlayers(){assertAdmin_();return findDuplicatePlayers_.apply(null,arguments);}
