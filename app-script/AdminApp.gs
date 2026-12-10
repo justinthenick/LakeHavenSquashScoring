@@ -2094,7 +2094,12 @@ function writeTeamLadder_(comp){
  sh.setColumnWidth(2,200);sh.setFrozenRows(3);SpreadsheetApp.flush();
  return {ok:true,teams:s.teams.length,url:cfg.url,warnings:s.warnings};
 }
-function getCompReport_(comp){return reportFromStandings_(getStandings_(comp));}
+function getCompReport_(comp){
+ var r=reportFromStandings_(getStandings_(comp));
+ // Finals series nominated for this comp (each is its own comp, so none of it is in the ladder above).
+ try{r.finals=finalsForReport_(comp);}catch(e){r.finals=[];}
+ return r;
+}
 
 function outputWorkbookId_(value){
  var v=String(value||'').trim();if(!v)return '';

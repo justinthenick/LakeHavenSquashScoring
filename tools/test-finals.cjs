@@ -34,3 +34,8 @@ test('level on rubbers (walkover) falls to games, then rally points; truly level
  assert.equal(r.winner,r.rp1>r.rp2?1:r.rp1<r.rp2?2:null);assert.equal(r.decidedBy,r.winner?'rally points':'');
  r=c.fnTieResults_(f2,[m(1,3,0,'3-0 (11-5, 11-5, 11-5)'),m(2,0,0,'Walkover')])[0];assert.equal(r.winner,1);});
 console.log(n+' tests');
+{const calls=[];const c2={};vm.createContext(c2);vm.runInContext(fs.readFileSync('app-script/FinalsAdmin.gs','utf8'),c2);
+ c2.finalsList_=()=>({finals:[{comp:'F1'}]});
+ c2.finalsView_=()=>({ties:[{label:'Semi Final 1',winner:'A'},{label:'Grand Final',winner:'B'}]});
+ const r=c2.finalsForReport_('S');assert.equal(r[0].premiers,'B');assert.equal(r[0].ties.length,2);
+ c2.finalsView_=()=>({ties:[{label:'Grand Final',winner:''}]});assert.equal(c2.finalsForReport_('S')[0].premiers,'');console.log('PASS report premiers only once the Grand Final has a winner');}

@@ -776,6 +776,16 @@ function renderCompReport(r){
     });
     h+='</tbody></table></div>';
   });
+  (r.finals||[]).forEach(function(f){
+    h+='<div class="eyebrow" style="margin:18px 0 6px">Finals — '+esc(f.comp)+'</div>';
+    if(f.premiers)h+='<div class="banner ok" style="margin:0 0 8px">Premiers: <b>'+esc(f.premiers)+'</b></div>';
+    h+='<div style="overflow:auto"><table><thead><tr><th style="text-align:left">Date</th><th style="text-align:left">Tie</th><th style="text-align:center">Rubbers</th><th style="text-align:center">Games</th><th style="text-align:center">Rally pts</th><th style="text-align:left">Result</th></tr></thead><tbody>';
+    f.ties.forEach(function(t){
+      var res=t.complete?(t.winner?'<b>'+esc(t.winner)+'</b> won'+(t.decidedBy&&t.decidedBy!=='rubbers'?' on '+esc(t.decidedBy):''):'Level'):(t.played?t.played+' of '+t.expected+' played':'To be played');
+      h+='<tr><td style="text-align:left">'+esc(t.date)+'</td><td style="text-align:left">'+(t.label?'<b>'+esc(t.label)+'</b><br>':'')+esc(t.team1)+' v '+esc(t.team2)+'</td><td style="text-align:center">'+t.rubbers1+' – '+t.rubbers2+'</td><td style="text-align:center">'+t.games1+' – '+t.games2+'</td><td style="text-align:center">'+t.rally1+' – '+t.rally2+'</td><td style="text-align:left">'+res+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  });
   h+='</div>';
   $('reportwrap').innerHTML=h;
   $('closeReport').onclick=function(){$('reportwrap').innerHTML='';};

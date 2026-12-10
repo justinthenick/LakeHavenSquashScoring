@@ -192,3 +192,13 @@ function finalsView_(comp){
    level:t.complete&&!t.winner};});
  return {ok:true,comp:comp,ties:ties,teams:ex.teams.map(function(t){return {no:t.team_no,name:t.team_name};}).sort(function(a,b){return a.no-b.no;})};
 }
+
+// Finals series for the season comp's report: ties in date order with results, plus the premiers once a Grand Final is won.
+function finalsForReport_(srcComp){
+ var list=finalsList_(srcComp).finals||[];
+ return list.map(function(f){
+  var v=finalsView_(f.comp),premiers='';
+  v.ties.forEach(function(t){if(t.winner&&/grand\s*final/i.test(t.label))premiers=t.winner;});
+  return {comp:f.comp,ties:v.ties,premiers:premiers};
+ });
+}
