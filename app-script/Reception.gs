@@ -8,10 +8,11 @@
 
 // One entry per rubber still to be played on `date`: who is meant to play, who is really playing (a nominated sub),
 // and whether that person has arrived. Pure: no I/O.
-function rcSlots_(fixtures,arrivals,subs,date){
+function rcSlots_(fixtures,arrivals,subs,date,includePlayed){
  var out=[];
  (fixtures||[]).forEach(function(f){
-  if(f.scheduled!==date||f.status==='Played'||f.status==='Scratched')return;
+  if(f.scheduled!==date)return;
+  if(!includePlayed&&(f.status==='Played'||f.status==='Scratched'))return;
   [1,2].forEach(function(side){
    var orig=f['player'+side+'Id'];if(!orig)return;
    var other=side===1?2:1,sub=subs[f.id+':'+orig],eff=sub?sub.id:orig;
@@ -47,11 +48,11 @@ function rcLoad_(date){
  }
  return {fx:fx,arrivals:arrivals,subs:subs,date:date};
 }
-function receptionBoard_(date){
- var d=rcLoad_(date),b=rcBoard_(rcSlots_(d.fx,d.arrivals,d.subs,d.date));b.ok=true;b.date=d.date;return b;
+function receptionBoard_(date,inc){
+ var d=rcLoad_(date),b=rcBoard_(rcSlots_(d.fx,d.arrivals,d.subs,d.date,inc));b.ok=true;b.date=d.date;return b;
 }
-function receptionCheckIn_(date,playerId,undo){
- var d=rcLoad_(date),mine=rcSlots_(d.fx,d.arrivals,d.subs,d.date).filter(function(s){return s.playerId===String(playerId||'');});
+function receptionCheckIn_(date,playerId,undo,inc){
+ var d=rcLoad_(date),mine=rcSlots_(d.fx,d.arrivals,d.subs,d.date,inc).filter(function(s){return s.playerId===String(playerId||'');});
  if(!mine.length)throw new Error('That player is not on tonight’s list.');
  mine.forEach(function(s){
   var r=undo?clearArrival_(s.fixtureId,s.playerId,d.date):markPlayerArrived_(s.fixtureId,s.playerId,d.date);
@@ -60,8 +61,8 @@ function receptionCheckIn_(date,playerId,undo){
  return {ok:true,name:mine[0].name,fixtures:mine.map(function(s){return s.fixtureId;}),slots:mine.map(function(s){return {line:s.line,team:s.team,vs:s.vs,court:s.court};})};
 }
 // A player not on tonight's list takes the place of one who has not arrived. `who` is {playerId} or {newName}.
-function receptionSub_(date,who,fixtureId,originalId){
- var d=rcLoad_(date),slots=rcSlots_(d.fx,d.arrivals,d.subs,d.date);
+function receptionSub_(date,who,fixtureId,originalId,inc){
+ var d=rcLoad_(date),slots=rcSlots_(d.fx,d.arrivals,d.subs,d.date,inc);
  var slot=slots.filter(function(s){return s.fixtureId===String(fixtureId||'')&&s.originalId===String(originalId||'');})[0];
  if(!slot)throw new Error('That match is no longer available. Please start again.');
  if(slot.hasSub)throw new Error('Someone has already been named as the substitute for '+slot.originalName+'.');

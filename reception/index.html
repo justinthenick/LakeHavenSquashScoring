@@ -76,7 +76,7 @@
 <section class="screen" id="home">
   <div class="bar"><h1 id="title">Check in</h1><div class="sub"><div id="today"></div><div class="stat" id="counts"></div></div></div>
   <div class="pad">
-    <h2>Find your name and tap it</h2>
+    <h2>Tap your name to check in</h2>
     <input id="search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Start typing your name…" aria-label="Search your name">
     <div class="chips" id="chips"></div>
     <div id="homeMsg"></div>
@@ -144,7 +144,7 @@ function jsonp(url){
 function callApi(params,retry){
   if(!token)return Promise.reject({reason:'auth',msg:'Staff: this device needs the club code.'});
   if(retry===undefined)retry=true;
-  var qs='secret='+encodeURIComponent(token);for(var k in params)if(params.hasOwnProperty(k))qs+='&'+k+'='+encodeURIComponent(params[k]);
+  var qs='secret='+encodeURIComponent(token)+(testDate&&/^reception/.test(params.action||'')?'&test=1':'');for(var k in params)if(params.hasOwnProperty(k))qs+='&'+k+'='+encodeURIComponent(params[k]);
   return jsonp(APPS_SCRIPT_URL+'?'+qs).then(function(d){
     if(!d||d.ok===false)throw {reason:(d&&/access code|Scorer access|Device access/i.test(d.error||''))?'auth':'server',msg:(d&&d.error)||'Something went wrong.'};
     return d;
@@ -208,9 +208,20 @@ function renderHome(){
         var t=el('button','tile'+(r.s.arrived?' arrived':'')+(r.p.isSub?' sub':''));t.type='button';
         t.appendChild(el('span','meta','Line '+r.s.line+(r.s.court?' · Court '+r.s.court:'')));
         t.appendChild(el('span','nm',r.p.name));
-        t.onclick=function(){openConfirm(r.p);};col.appendChild(t);});
+        t.onclick=function(){toggleArrival(r.p);};col.appendChild(t);});
       two.appendChild(col);});
     host.appendChild(two);});
+}
+
+/* ---------- tap a name to toggle arrived / not arrived (no confirmation) ---------- */
+var busy={};
+function toggleArrival(p){
+  if(busy[p.id])return;busy[p.id]=true;
+  var was=p.arrived,now=!was;
+  function set(v){p.arrived=v;p.slots.forEach(function(sl){sl.arrived=v;});renderHome();}
+  set(now);
+  callApi({action:was?'receptionUndo':'receptionCheckIn',date:localDate(),playerId:p.id}).then(function(){busy[p.id]=false;loadBoard();})
+  .catch(function(e){busy[p.id]=false;set(was);$('homeMsg').replaceChildren(msg('err',nice(e)));});
 }
 $('search').oninput=function(){query=this.value;renderHome();};
 setInterval(function(){if($('home').classList.contains('active')&&!query)loadBoard();},20000);
