@@ -52,6 +52,10 @@ function doGet(e) {
       if (action === 'tie')      return out_(tieResults_(e.parameter.fixtureId || ''), e);
       if (action === 'players')  return out_({ ok:true, players: listPlayerNames_().map(function(p){return p.name;}), playerRecords:listPlayerNames_() }, e);
       if (action === 'addPlayer') return out_(resolveOrAddPlayer_(e.parameter.name || ''), e);
+      if (action === 'receptionBoard') return out_(receptionBoard_(e.parameter.date), e);
+      if (action === 'receptionCheckIn') return out_(receptionCheckIn_(e.parameter.date, e.parameter.playerId, false), e);
+      if (action === 'receptionUndo') return out_(receptionCheckIn_(e.parameter.date, e.parameter.playerId, true), e);
+      if (action === 'receptionSub') return out_(receptionSub_(e.parameter.date, {playerId:e.parameter.playerId, newName:e.parameter.newName}, e.parameter.fixtureId, e.parameter.originalId), e);
       if (action === 'markArrival') return out_(markPlayerArrived_(e.parameter.fixtureId, e.parameter.playerId, e.parameter.date), e);
       if (action === 'setCourt') { var cr = setFixtureCourt_(e.parameter.fixtureId, e.parameter.court); bumpFxGen_(); return out_(cr, e); }
       if (action === 'overrideCourt') { var cr = setFixtureCourtOverride_(e.parameter.fixtureId, e.parameter.court); bumpFxGen_(); return out_(cr, e); }

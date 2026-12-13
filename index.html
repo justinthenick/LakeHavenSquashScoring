@@ -400,7 +400,7 @@
 
 <!-- ================= SETUP ================= -->
 <section id="setup" class="screen active">
-  <div class="topbar"><h2>New match</h2><span class="eyebrow">Court&nbsp;Card</span></div>
+  <div class="topbar"><h2>New match</h2><span class="eyebrow" id="hiddenReception">Court&nbsp;Card</span></div>
   <div class="pad" style="overflow:auto">
     <div id="resumeBar"></div>
     <div id="setupBanner"></div>
@@ -605,6 +605,9 @@ function setVhVar_(){document.documentElement.style.setProperty('--vh',(window.i
 setVhVar_();
 window.addEventListener('resize',setVhVar_);
 window.addEventListener('orientationchange',setVhVar_);
+// Discreet shortcut to the reception check-in screen: tap "Court Card" five times quickly.
+(function(){var n=0,t=null,el=document.getElementById('hiddenReception');if(!el)return;
+ el.addEventListener('click',function(){n++;clearTimeout(t);t=setTimeout(function(){n=0;},2500);if(n>=5){n=0;location.href='reception/';}});})();
 function openSettings(){
  var secret=prompt('Enter the private four-character club code (letters or digits):','');if(secret===null)return;
  secret=secret.trim();
