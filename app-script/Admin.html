@@ -785,6 +785,7 @@ function renderCompReport(r){
       h+='<tr><td style="text-align:left">'+esc(t.date)+'</td><td style="text-align:left">'+(t.label?'<b>'+esc(t.label)+'</b><br>':'')+esc(t.team1)+' v '+esc(t.team2)+'</td><td style="text-align:center">'+t.rubbers1+' – '+t.rubbers2+'</td><td style="text-align:center">'+t.games1+' – '+t.games2+'</td><td style="text-align:center">'+t.rally1+' – '+t.rally2+'</td><td style="text-align:left">'+res+'</td></tr>';
     });
     h+='</tbody></table></div>';
+    h+=fnBracketBlock('rpt-'+f.comp,f.svg);
   });
   h+='</div>';
   $('reportwrap').innerHTML=h;
@@ -1897,9 +1898,21 @@ function fnOpen(comp){$('fnStatus').textContent='Opening '+comp+'…';
   google.script.run.withSuccessHandler(function(r){FN.mode='add';FN.comp=comp;FN.teams=r.teams;FN.ties=[];
     var v=$('fnView');if(v)v.innerHTML='<table class="tbl" style="width:100%;margin-top:8px"><thead><tr><th>Date</th><th>Tie</th><th>Rubbers</th><th>Result</th></tr></thead><tbody>'+(r.ties.map(function(t){
       var res=t.complete?(t.winner?'<b>'+esc(t.winner)+'</b> won'+(t.decidedBy&&t.decidedBy!=='rubbers'?' on '+t.decidedBy:'')+(t.loser?' <span class="muted">(loser: '+esc(t.loser)+')</span>':''):'Level — decide it'):(t.played?t.played+' of '+t.expected+' played':'Not started');
-      return '<tr><td>'+esc(t.date)+'</td><td>'+(t.label?'<b>'+esc(t.label)+'</b><br>':'')+esc(t.team1)+' v '+esc(t.team2)+'</td><td>'+t.rubbers1+' – '+t.rubbers2+'</td><td>'+res+'</td></tr>';}).join('')||'<tr><td colspan="4" class="muted">No ties.</td></tr>')+'</tbody></table>';
+      return '<tr><td>'+esc(t.date)+'</td><td>'+(t.label?'<b>'+esc(t.label)+'</b><br>':'')+esc(t.team1)+' v '+esc(t.team2)+'</td><td>'+t.rubbers1+' – '+t.rubbers2+'</td><td>'+res+'</td></tr>';}).join('')||'<tr><td colspan="4" class="muted">No ties.</td></tr>')+'</tbody></table><div id="fnBr"></div>';
+    google.script.run.withSuccessHandler(function(b){var d=$('fnBr');if(d)d.innerHTML=fnBracketBlock('fn-'+comp,b&&b.svg);}).withFailureHandler(function(){}).finalsBracket(comp);
     $('fnBuildTitle').textContent='Add ties to '+comp;$('fnNewRow').style.display='none';$('fnLadder').innerHTML='';$('fnGo').textContent='Add ties';$('fnBuildCard').style.display='';$('fnMsg').textContent='';$('fnStatus').textContent='';fnRender();
   }).withFailureHandler(function(e){$('fnStatus').textContent=e.message;}).finalsView(comp);}
+var FNSVG={};
+function fnBracketBlock(key,svg){FNSVG[key]=svg;return svg?'<div style="overflow:auto;border:1px solid var(--line,#dde3e8);border-radius:10px;margin-top:10px;padding:6px;background:#fff">'+svg+'</div><div style="margin:6px 0"><button class="ghost" data-fnpng="'+esc(key)+'" type="button">Download image (PNG)</button> <button class="ghost" data-fnsvg="'+esc(key)+'" type="button">Download SVG</button></div>':'';}
+function fnSave(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}
+function fnDownload(key,png){var svg=FNSVG[key];if(!svg)return;
+  if(!png){fnSave(new Blob([svg],{type:'image/svg+xml'}),key+'-finals.svg');return;}
+  var m=svg.match(/viewBox="0 0 (\d+) (\d+)"/),w=+m[1],h=+m[2],img=new Image();
+  img.onload=function(){var c=document.createElement('canvas');c.width=w*2;c.height=h*2;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(function(b){if(b)fnSave(b,key+'-finals.png');else alert('Could not make the image here; use Download SVG.');},'image/png');};
+  img.onerror=function(){alert('Could not make the image here; use Download SVG.');};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);}
+document.addEventListener('click',function(e){var a=e.target.getAttribute&&e.target.getAttribute('data-fnpng'),b=e.target.getAttribute&&e.target.getAttribute('data-fnsvg');if(a)fnDownload(a,true);if(b)fnDownload(b,false);});
 $('fnExisting').onclick=function(e){var o=e.target.getAttribute('data-fnopen');if(o)fnOpen(o);};
 </script>
 </body>

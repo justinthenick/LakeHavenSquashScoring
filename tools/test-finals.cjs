@@ -39,3 +39,17 @@ console.log(n+' tests');
  c2.finalsView_=()=>({ties:[{label:'Semi Final 1',winner:'A'},{label:'Grand Final',winner:'B'}]});
  const r=c2.finalsForReport_('S');assert.equal(r[0].premiers,'B');assert.equal(r[0].ties.length,2);
  c2.finalsView_=()=>({ties:[{label:'Grand Final',winner:''}]});assert.equal(c2.finalsForReport_('S')[0].premiers,'');console.log('PASS report premiers only once the Grand Final has a winner');}
+{const c3={};vm.createContext(c3);vm.runInContext(fs.readFileSync('app-script/FinalsAdmin.gs','utf8'),c3);
+ const T=(round,tie,label,t1,t2,r1,r2,w,l,extra)=>Object.assign({round,tie,date:'2026-12-09',label,team1:t1,team2:t2,rubbers1:r1,rubbers2:r2,played:5,expected:5,complete:true,winner:w,loser:l,decidedBy:'rubbers'},extra||{});
+ const view={premiers:'',ties:[T(1,1,'Semi Final 1 (1st v 4th)','Wyoming','Gosford',3,2,'Wyoming','Gosford'),T(1,2,'Semi Final 2 (2nd v 3rd)','Blackwall','Long Jetty',1,4,'Long Jetty','Blackwall'),T(1,3,'Semi Final 3 (5th v 6th)','Killarney','Erina',4,1,'Killarney','Erina'),
+  {round:2,tie:1,date:'2026-12-16',label:'Grand Final',team1:'Wyoming',team2:'Long Jetty',rubbers1:0,rubbers2:0,played:0,expected:5,complete:false,winner:'',loser:'',decidedBy:''},
+  {round:2,tie:2,date:'2026-12-16',label:'Plate',team1:'Killarney',team2:'Woy Woy',rubbers1:0,rubbers2:0,played:0,expected:5,complete:false,winner:'',loser:'',decidedBy:''}]};
+ const svg=c3.fnBracketSvg_(view,{Wyoming:1,Blackwall:2,'Long Jetty':3,Gosford:4,Killarney:5,Erina:6,'Woy Woy':7},{title:'Finals <2026> & co'});
+ test('bracket svg: well formed, escaped, all teams, scores, winner links, bye box',()=>{
+  assert.ok(svg.startsWith('<svg')&&svg.endsWith('</svg>'));assert.ok(svg.includes('Finals &lt;2026&gt; &amp; co'));
+  ['Wyoming','Gosford','Blackwall','Long Jetty','Killarney','Erina','Woy Woy','Grand Final','Plate'].forEach(n=>assert.ok(svg.includes(n),n));
+  assert.ok(svg.includes('1st  Wyoming')&&svg.includes('7th  Woy Woy'));assert.ok(svg.includes('>BYE<'));
+  assert.equal((svg.match(/<path /g)||[]).length,4);assert.equal((svg.match(/stroke-dasharray/g)||[]).length,0);
+  assert.equal((svg.match(/<rect /g)||[]).length,1+ 6+2+2+1+0*1+1-1+0);});
+ test('ordinals, dates, empty view',()=>{assert.equal(c3.fnOrdinal_(11),'11th');assert.equal(c3.fnOrdinal_(22),'22nd');assert.equal(c3.fnOrdinal_(3),'3rd');assert.equal(c3.fnShortDate_('2026-12-09'),'9 Dec 2026');assert.equal(c3.fnBracketSvg_({ties:[]},{}),'');});
+ test('premiers shown once decided',()=>{assert.ok(c3.fnBracketSvg_(Object.assign({},view,{premiers:'Wyoming'}),{}).includes('Premiers: Wyoming'));assert.ok(!svg.includes('Premiers'));});}

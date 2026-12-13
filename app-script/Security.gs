@@ -120,6 +120,7 @@ function rolloverDeleteDraft(){assertAdmin_();return rolloverDeleteDraft_.apply(
 function rolloverLaunch(){assertAdmin_();try{return rolloverLaunch_.apply(null,arguments);}finally{bumpFxGen_();}}
 function finalsSuggest(){assertAdmin_();return finalsSuggest_.apply(null,arguments);}
 function finalsList(){assertAdmin_();return finalsList_.apply(null,arguments);}
+function finalsBracket(){assertAdmin_();return finalsBracket_.apply(null,arguments);}
 function finalsView(){assertAdmin_();return finalsView_.apply(null,arguments);}
 function finalsCreate(){assertAdmin_();try{return finalsCreate_.apply(null,arguments);}finally{bumpFxGen_();}}
 function finalsAddTies(){assertAdmin_();try{return finalsAddTies_.apply(null,arguments);}finally{bumpFxGen_();}}

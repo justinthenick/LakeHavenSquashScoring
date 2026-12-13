@@ -199,6 +199,114 @@ function finalsForReport_(srcComp){
  return list.map(function(f){
   var v=finalsView_(f.comp),premiers='';
   v.ties.forEach(function(t){if(t.winner&&/grand\s*final/i.test(t.label))premiers=t.winner;});
-  return {comp:f.comp,ties:v.ties,premiers:premiers};
+  var svg='';try{svg=finalsBracket_(f.comp).svg;}catch(e){}
+  return {comp:f.comp,ties:v.ties,premiers:premiers,svg:svg};
  });
+}
+
+/**************************************************************************
+ * FINALS BRACKET GRAPHIC (self-contained SVG, so it can be shown on screen or downloaded as an image)
+ * One column per finals date. Each tie is a two-team box with its label, date and score. A team's box is joined to
+ * the next tie it plays in: solid line for the winner, dashed for the loser. A team that had a bye is shown as a
+ * single box feeding its first tie. Team boxes carry the season ladder position ("1st Wyoming").
+ **************************************************************************/
+function fnOrdinal_(n){var m=n%100,s=['th','st','nd','rd'];return n+((m>=11&&m<=13)?'th':(s[n%10]||'th'));}
+function fnXml_(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fnShortDate_(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return String(d||'');
+ return Number(m[3])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1]+' '+m[1];}
+function fnBracketSvg_(view,ranks,opts){
+ opts=opts||{};ranks=ranks||{};
+ var W=250,RH=34,GAPX=80,GAPY=34,HEAD=44,TOP=64,PAD=24,LAB=22,THEME={box:'#17607f',win:'#1f8a4c',lose:'#5b7a8a',text:'#ffffff',line:'#17607f',muted:'#5b6b73'};
+ var ties=(view.ties||[]).slice().sort(function(a,b){return a.round-b.round||a.tie-b.tie;});
+ if(!ties.length)return '';
+ var rounds=[];ties.forEach(function(t){if(rounds.indexOf(t.round)<0)rounds.push(t.round);});
+ var colOf={};rounds.forEach(function(r,i){colOf[r]=i;});
+ function nm(t){return String(t||'');}
+ function seed(t){return ranks[nm(t)]||99;}
+ // boxes: ties, plus bye boxes for teams whose first appearance is after the first column
+ var firstCol={},lastBox={},boxes=[],cols=rounds.map(function(){return [];});
+ ties.forEach(function(t){[t.team1,t.team2].forEach(function(n){if(firstCol[n]==null)firstCol[n]=colOf[t.round];});});
+ var links=[];
+ // order ties inside each column; desired y comes from the boxes feeding them
+ var rowY={};
+ var colBoxes=rounds.map(function(){return [];});
+ rounds.forEach(function(r,ci){
+  var here=ties.filter(function(t){return t.round===r;}).map(function(t){return {kind:'tie',t:t,col:ci};});
+  // bye boxes feeding this column (teams that first appear here and not in column 0)
+  if(ci>0)here.forEach(function(b){[b.t.team1,b.t.team2].forEach(function(n){
+    if(firstCol[n]===ci&&!colBoxes[ci-1].some(function(x){return x.kind==='bye'&&x.team===n;}))colBoxes[ci-1].push({kind:'bye',team:n,col:ci-1});});});
+  colBoxes[ci]=colBoxes[ci].concat(here);
+ });
+ // vertical placement, left to right
+ var feeders={};
+ colBoxes.forEach(function(list,ci){
+  list.forEach(function(b){
+   b.h=b.kind==='tie'?LAB+2*RH:RH+LAB;
+   var ys=[];
+   if(b.kind==='tie'&&ci>0)[b.t.team1,b.t.team2].forEach(function(n){var p=lastBox[n];if(p&&rowY[p.id+'|'+n]!=null)ys.push(rowY[p.id+'|'+n]);});
+   b.want=ys.length?ys.reduce(function(a,c){return a+c;},0)/ys.length:null;
+   b.seed=b.kind==='tie'?Math.min(seed(b.t.team1),seed(b.t.team2)):seed(b.team);
+  });
+  list.sort(function(a,b){return (a.want==null?1e9:a.want)-(b.want==null?1e9:b.want)||a.seed-b.seed;});
+  var y=TOP+HEAD;
+  list.forEach(function(b,i){
+   b.id=ci+'.'+i;
+   var top=b.want!=null?Math.max(y,b.want-b.h/2):y;
+   b.y=top;y=top+b.h+GAPY;
+   b.x=PAD+ci*(W+GAPX);
+   if(b.kind==='tie'){rowY[b.id+'|'+b.t.team1]=b.y+LAB+RH/2;rowY[b.id+'|'+b.t.team2]=b.y+LAB+RH+RH/2;b.rows=[b.t.team1,b.t.team2];}
+   else{rowY[b.id+'|'+b.team]=b.y+LAB+RH/2;b.rows=[b.team];}
+  });
+  // links into this column from the most recent earlier box of each team
+  list.forEach(function(b){if(b.kind!=='tie')return;
+   b.rows.forEach(function(n){var p=lastBox[n];if(p)links.push({from:p,to:b,team:n,won:p.kind==='tie'&&p.t.winner===n,lost:p.kind==='tie'&&p.t.loser===n});});});
+  list.forEach(function(b){b.rows.forEach(function(n){lastBox[n]=b;});});
+  list.forEach(function(b){if(b.kind==='bye')lastBox[b.team]=b;});
+ });
+ var H=0;colBoxes.forEach(function(l){l.forEach(function(b){if(b.y+b.h>H)H=b.y+b.h;});});
+ var WIDTH=PAD*2+rounds.length*W+(rounds.length-1)*GAPX,HEIGHT=H+PAD;
+ var out=[];
+ out.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+WIDTH+' '+HEIGHT+'" width="'+WIDTH+'" height="'+HEIGHT+'" font-family="Segoe UI, Helvetica, Arial, sans-serif">');
+ out.push('<rect width="'+WIDTH+'" height="'+HEIGHT+'" fill="#ffffff"/>');
+ out.push('<text x="'+PAD+'" y="34" font-size="24" font-weight="700" fill="'+THEME.line+'">'+fnXml_(opts.title||'Finals')+'</text>');
+ if(view.premiers)out.push('<text x="'+(WIDTH-PAD)+'" y="34" font-size="20" font-weight="700" fill="'+THEME.win+'" text-anchor="end">Premiers: '+fnXml_(view.premiers)+'</text>');
+ // column headings
+ rounds.forEach(function(r,ci){var d=ties.filter(function(t){return t.round===r;})[0].date;
+  out.push('<text x="'+(PAD+ci*(W+GAPX))+'" y="'+(TOP+16)+'" font-size="14" font-weight="600" fill="'+THEME.muted+'">'+fnXml_(fnShortDate_(d))+'</text>');});
+ // connector lines first, so boxes sit on top
+ links.forEach(function(l){
+  var y1=rowY[l.from.id+'|'+l.team],y2=rowY[l.to.id+'|'+l.team],x1=l.from.x+W,x2=l.to.x,mx=x1+(x2-x1)/2;
+  var stroke=l.won?THEME.win:THEME.line,dash=l.lost?' stroke-dasharray="6 5"':'',w=l.won?3:1.6;
+  out.push('<path d="M'+x1+' '+y1+' H'+mx+' V'+y2+' H'+x2+'" fill="none" stroke="'+stroke+'" stroke-width="'+w+'"'+dash+(l.lost?' opacity="0.55"':'')+'/>');});
+ function row(x,y,name,sub,state,score){
+  var fill=state==='win'?THEME.win:(state==='lose'?THEME.lose:THEME.box),label=(sub?fnOrdinal_(sub)+'  ':'')+name;
+  if(label.length>26)label=label.slice(0,25)+'…';
+  var s='<rect x="'+x+'" y="'+y+'" width="'+W+'" height="'+(RH-3)+'" rx="9" fill="'+fill+'"/>';
+  s+='<text x="'+(x+12)+'" y="'+(y+(RH-3)/2+5)+'" font-size="15" font-weight="'+(state==='win'?'700':'500')+'" fill="'+THEME.text+'">'+fnXml_(label)+'</text>';
+  if(score!==''&&score!=null)s+='<text x="'+(x+W-12)+'" y="'+(y+(RH-3)/2+5)+'" font-size="16" font-weight="700" fill="'+THEME.text+'" text-anchor="end">'+fnXml_(score)+'</text>';
+  return s;}
+ colBoxes.forEach(function(list){list.forEach(function(b){
+  if(b.kind==='bye'){out.push('<text x="'+b.x+'" y="'+(b.y+14)+'" font-size="12" font-weight="600" fill="'+THEME.muted+'">BYE</text>');
+   out.push(row(b.x,b.y+LAB,b.team,ranks[b.team],'',''));return;}
+  var t=b.t,started=t.played>0,s1=started?t.rubbers1:'',s2=started?t.rubbers2:'';
+  var st1=t.winner?(t.winner===t.team1?'win':'lose'):'',st2=t.winner?(t.winner===t.team2?'win':'lose'):'';
+  out.push('<text x="'+b.x+'" y="'+(b.y+14)+'" font-size="13" font-weight="700" fill="'+THEME.line+'">'+fnXml_(t.label||'Tie')+'</text>');
+  out.push(row(b.x,b.y+LAB,t.team1,ranks[t.team1],st1,s1));
+  out.push(row(b.x,b.y+LAB+RH,t.team2,ranks[t.team2],st2,s2));
+  if(t.complete&&!t.winner)out.push('<text x="'+(b.x+W)+'" y="'+(b.y+14)+'" font-size="12" fill="#b45309" text-anchor="end">level — to be decided</text>');
+  else if(t.winner&&t.decidedBy&&t.decidedBy!=='rubbers')out.push('<text x="'+(b.x+W)+'" y="'+(b.y+14)+'" font-size="12" fill="'+THEME.muted+'" text-anchor="end">on '+fnXml_(t.decidedBy)+'</text>');
+ });});
+ out.push('</svg>');
+ return out.join('');
+}
+
+// Ladder position of each team in the season comp, by team name.
+function fnLadderRanks_(srcComp){
+ var r={};try{var s=getStandings_(srcComp);if(s&&s.ok)s.teams.forEach(function(t){r[t.team]=t.rank;});}catch(e){}return r;
+}
+function finalsBracket_(comp){
+ comp=String(comp||'').trim();var v=finalsView_(comp),src='';
+ try{var d=sbGet_('comp_drafts','select=source_comp&draft_id=eq.'+encodeURIComponent('finals:'+comp));src=(d.ok&&d.data[0]&&d.data[0].source_comp)||'';}catch(e){}
+ var premiers='';v.ties.forEach(function(t){if(t.winner&&/grand\s*final/i.test(t.label))premiers=t.winner;});v.premiers=premiers;
+ return {ok:true,comp:comp,svg:fnBracketSvg_(v,src?fnLadderRanks_(src):{},{title:'Finals — '+(src||comp)})};
 }
