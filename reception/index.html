@@ -145,7 +145,8 @@ function callApi(params,retry){
   }).catch(function(e){if(retry&&e&&e.reason==='timeout')return callApi(params,false);throw e;});
 }
 function nice(e){return (e&&e.msg)||(e&&e.reason==='timeout'?'That took too long. Please try again.':'Could not reach the server. Please try again or see the front desk.');}
-function localDate(){var d=new Date();function p(n){return (n<10?'0':'')+n;}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+var testDate='';try{var qd=(location.search.match(/[?&]date=(\d{4}-\d{2}-\d{2})/)||[])[1];if(qd)testDate=qd;else testDate=sessionStorage.getItem('rc_date')||'';}catch(e){}
+function localDate(){if(testDate)return testDate;var d=new Date();function p(n){return (n<10?'0':'')+n;}return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
 
 /* ---------- screens ---------- */
 var ALL=['setup','home','confirm','done','sub'];
@@ -166,7 +167,7 @@ $('codeGo').onclick=function(){var code=$('codeInput').value.trim(),m=$('codeMsg
 
 /* ---------- home ---------- */
 var board=null,team='',query='',loading=false;
-function dayText(){return new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});}
+function dayText(){var d=testDate?new Date(testDate+'T12:00:00'):new Date();return (testDate?'TEST DATE: ':'')+d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});}
 function loadBoard(){
   if(loading)return;loading=true;
   return callApi({action:'receptionBoard',date:localDate()}).then(function(b){loading=false;board=b;renderHome();}).catch(function(e){loading=false;
@@ -277,9 +278,16 @@ function renderSub(){
   }
 }
 
-/* ---------- staff: press and hold the title for 3 seconds ---------- */
+/* ---------- staff: press and hold the title for 3 seconds (set test date / sign out) ---------- */
 (function(){var t=null,h=$('title');
-  function down(){t=setTimeout(function(){if(confirm('Staff: sign this device out of check-in?')){try{localStorage.removeItem('rc_config');}catch(e){}token='';location.reload();}},3000);}
+  function down(){t=setTimeout(function(){
+    var v=prompt('Staff: type a date (YYYY-MM-DD) to test with, "today" to go back to today, or "signout" to sign this device out.',testDate||'');
+    if(v===null)return;v=v.trim().toLowerCase();
+    if(v==='signout'){try{localStorage.removeItem('rc_config');}catch(e){}token='';location.reload();return;}
+    if(v==='today'||v===''){testDate='';try{sessionStorage.removeItem('rc_date');}catch(e){}}
+    else if(/^\d{4}-\d{2}-\d{2}$/.test(v)){testDate=v;try{sessionStorage.setItem('rc_date',v);}catch(e){}}
+    else{alert('Not a valid date. Use YYYY-MM-DD, for example 2026-12-16.');return;}
+    board=null;team='';query='';goHome();loadBoard();},3000);}
   function up(){clearTimeout(t);}
   ['pointerdown','touchstart'].forEach(function(e){h.addEventListener(e,down);});['pointerup','pointerleave','touchend','touchcancel'].forEach(function(e){h.addEventListener(e,up);});})();
 
