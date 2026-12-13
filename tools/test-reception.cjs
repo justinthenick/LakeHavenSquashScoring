@@ -42,4 +42,12 @@ test('walk-in rules: arrived originals, players already listed, bad names and ne
  assert.throws(()=>c.receptionSub_('2026-12-16',{playerId:'A'},'C-R1-L2-M1','C'),/already on tonight/);
  assert.throws(()=>c.receptionSub_('2026-12-16',{newName:'Cher'},'C-R1-L2-M1','C'),/first and last name/);
  const r=c.receptionSub_('2026-12-16',{newName:'  Sam   Newbie '},'C-R1-L2-M1','C');assert.equal(db.added[0],'Sam Newbie');assert.equal(r.created,true);assert.equal(r.playerId,'NEW1');});
+test('queue: same rule as the scorer - played first, then ready pairs in the order they became ready',()=>{
+ const {c}=env();const F=(id,st,p1,p2)=>({id,scheduled:'2026-12-16',status:st,team1:'W',team2:'L',player1Id:p1,player2Id:p2});
+ const fx=[F('f1','','A','B'),F('f2','','C','D'),F('f3','Played','E','F'),F('f4','','G','H')];
+ const arr={'f1:A':'2026-12-16T18:00:00Z','f1:B':'2026-12-16T18:20:00Z','f2:C':'2026-12-16T18:05:00Z','f2:D':'2026-12-16T18:06:00Z','f3:E':'2026-12-16T17:00:00Z','f3:F':'2026-12-16T17:01:00Z','f4:G':'2026-12-16T18:30:00Z'};
+ let q=c.rcQueue_(fx,arr,{},'2026-12-16');
+ assert.equal(q.f3,1);assert.equal(q.f2,2);assert.equal(q.f1,3);assert.ok(!q.f4);
+ q=c.rcQueue_(fx,Object.assign({},arr,{'f4:H':'2026-12-16T18:25:00Z'}),{},'2026-12-16');assert.equal(q.f4,4);
+ q=c.rcQueue_(fx,arr,{'f4:G':{id:'S'}},'2026-12-16');assert.ok(!q.f4);});
 console.log(n+' reception tests');

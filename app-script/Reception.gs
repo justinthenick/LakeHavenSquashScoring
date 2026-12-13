@@ -23,11 +23,31 @@ function rcSlots_(fixtures,arrivals,subs,date,includePlayed){
  });
  return out;
 }
+// Queue position per fixture, same rule as the scorer: within one team pairing, played fixtures take the lowest numbers
+// (ordered by when their players were ready), then fixtures whose two players have both arrived, in the order they
+// became ready. A fixture is ready at the later of its two arrivals. Fixtures not yet ready get no number. Pure.
+function rcQueue_(fixtures,arrivals,subs,date){
+ var groups={};
+ (fixtures||[]).forEach(function(f){
+  if(f.scheduled!==date||f.status==='Scratched'||!f.team1||!f.team2)return;
+  var at=[1,2].map(function(side){var o=f['player'+side+'Id'];if(!o)return null;var sb=subs[f.id+':'+o];return arrivals[f.id+':'+(sb?sb.id:o)]||null;});
+  var ready=!!(at[0]&&at[1]),key=ready?(new Date(at[0])>new Date(at[1])?at[0]:at[1]):'';
+  (groups[[f.team1,f.team2].sort().join('||')]||(groups[[f.team1,f.team2].sort().join('||')]=[])).push({id:f.id,played:f.status==='Played',ready:ready,key:key,sched:f.scheduled});
+ });
+ var out={};
+ Object.keys(groups).forEach(function(k){
+  var played=groups[k].filter(function(x){return x.played;}),rdy=groups[k].filter(function(x){return !x.played&&x.ready;});
+  function cmp(a,b){return new Date(a.key||a.sched)-new Date(b.key||b.sched);}
+  played.sort(cmp);rdy.sort(cmp);
+  var n=0;played.forEach(function(x){out[x.id]=++n;});rdy.forEach(function(x){out[x.id]=++n;});
+ });
+ return out;
+}
 // What the screen needs: tonight's players (one tile each) and the slots a walk-in could take.
-function rcBoard_(slots){
+function rcBoard_(slots,queue){queue=queue||{};
  var by={};
  slots.forEach(function(s){var p=by[s.playerId]||(by[s.playerId]={id:s.playerId,name:s.name,team:s.team,isSub:s.isSub,slots:[],arrived:true});
-  p.slots.push({fixtureId:s.fixtureId,line:s.line,vs:s.vs,court:s.court,arrived:s.arrived});if(!s.arrived)p.arrived=false;});
+  p.slots.push({fixtureId:s.fixtureId,queue:queue[s.fixtureId]||0,line:s.line,vs:s.vs,court:s.court,arrived:s.arrived});if(!s.arrived)p.arrived=false;});
  var players=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return a.name.localeCompare(b.name);});
  var open=slots.filter(function(s){return !s.hasSub&&!s.originalArrived;}).map(function(s){return {fixtureId:s.fixtureId,line:s.line,team:s.team,vs:s.vs,court:s.court,originalId:s.originalId,originalName:s.originalName};})
   .sort(function(a,b){return a.team.localeCompare(b.team)||a.line-b.line;});
@@ -49,7 +69,7 @@ function rcLoad_(date){
  return {fx:fx,arrivals:arrivals,subs:subs,date:date};
 }
 function receptionBoard_(date,inc){
- var d=rcLoad_(date),b=rcBoard_(rcSlots_(d.fx,d.arrivals,d.subs,d.date,inc));b.ok=true;b.date=d.date;return b;
+ var d=rcLoad_(date),b=rcBoard_(rcSlots_(d.fx,d.arrivals,d.subs,d.date,inc),rcQueue_(d.fx,d.arrivals,d.subs,d.date));b.ok=true;b.date=d.date;return b;
 }
 function receptionCheckIn_(date,playerId,undo,inc){
  var d=rcLoad_(date),mine=rcSlots_(d.fx,d.arrivals,d.subs,d.date,inc).filter(function(s){return s.playerId===String(playerId||'');});
