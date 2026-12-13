@@ -58,3 +58,18 @@ console.log(n+' tests');
   const s2=c3.fnBracketSvg_(done,ranks,{});assert.ok(s2.includes('Premiers: Wyoming'));assert.ok(/PREMIERS<\/text><rect[^>]*\/><text[^>]*>Wyoming</.test(s2));
   assert.ok(c3.fnIsFinal_('Final')&&c3.fnIsFinal_('Grand Final')&&!c3.fnIsFinal_('Semi Final 1')&&!c3.fnIsFinal_('Consolation plate'));});
  test('ordinals, dates, empty view',()=>{assert.equal(c3.fnOrdinal_(11),'11th');assert.equal(c3.fnOrdinal_(22),'22nd');assert.equal(c3.fnOrdinal_(3),'3rd');assert.equal(c3.fnShortDate_('2026-12-09'),'9 Dec 2026');assert.equal(c3.fnWeekdayDate_('2026-12-16'),'Wed 16/12/26');assert.equal(c3.fnBracketSvg_({ties:[]},{}),'');});}
+{const c4={};vm.createContext(c4);vm.runInContext(fs.readFileSync('app-script/FinalsAdmin.gs','utf8'),c4);
+ const teams=['Wyoming','Blackwall','Long Jetty','Gosford','Killarney','Erina','Woy Woy'].map((n,i)=>({no:i+1,name:n}));
+ const ranks={Wyoming:1,Blackwall:2,'Long Jetty':3,Killarney:4,Gosford:5,Erina:6,'Woy Woy':7};
+ const T=(tie,t1,t2,w,l)=>({round:1,tie,date:'2026-12-09',label:'SF'+tie,team1:t1,team2:t2,winner:w,loser:l,complete:!!w});
+ const done=[T(1,'Wyoming','Gosford','Wyoming','Gosford'),T(2,'Blackwall','Long Jetty','Long Jetty','Blackwall'),T(3,'Killarney','Erina','Killarney','Erina')];
+ test('next ties: Final from the top two winners, plate = loser of the lowest tie v the bye team, a week later',()=>{
+  const r=c4.fnNextTies_(done,teams,ranks);assert.equal(r.ties.length,2);
+  assert.deepEqual([r.ties[0].team1,r.ties[0].team2,r.ties[0].label,r.ties[0].date],['Wyoming','Long Jetty','Final','2026-12-16']);
+  assert.deepEqual([r.ties[1].team1,r.ties[1].team2,r.ties[1].label,r.ties[1].team2No],['Erina','Woy Woy','Consolation plate',7]);});
+ test('next ties: waits for unfinished ties and says which; level ties block too',()=>{
+  const part=done.slice();part[2]={...part[2],winner:'',loser:'',complete:false};const r=c4.fnNextTies_(part,teams,ranks);assert.equal(r.ties.length,0);assert.ok(/Waiting on SF3/.test(r.notes[0]));
+  assert.equal(c4.fnNextTies_([],teams,ranks).ties.length,0);});
+ test('next ties: no bye team means no plate; 4 teams gives just the Final',()=>{
+  const four=teams.slice(0,4),t=[T(1,'Wyoming','Gosford','Wyoming','Gosford'),T(2,'Blackwall','Long Jetty','Long Jetty','Blackwall')];
+  const r=c4.fnNextTies_(t,four,ranks);assert.equal(r.ties.length,1);assert.equal(r.ties[0].label,'Final');});}

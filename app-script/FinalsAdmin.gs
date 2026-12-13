@@ -320,3 +320,33 @@ function finalsBracket_(comp){
  var premiers='';v.ties.forEach(function(t){if(t.winner&&fnIsFinal_(t.label))premiers=t.winner;});v.premiers=premiers;
  return {ok:true,comp:comp,svg:fnBracketSvg_(v,src?fnLadderRanks_(src):{},{title:'Finals — '+(src||comp)})};
 }
+
+// Suggested next ties from the latest finals round: the two top ties' winners meet in the Final, and the loser of the
+// lowest tie plays the team that had the bye in a Consolation plate. ranks: team name -> ladder position (optional).
+function fnNextTies_(ties,teams,ranks){
+ ranks=ranks||{};var notes=[],byName={};teams.forEach(function(t){byName[t.name]=t.no;});
+ if(!ties.length)return {ties:[],notes:['No finals ties yet.']};
+ var last=Math.max.apply(null,ties.map(function(t){return t.round;})),cur=ties.filter(function(t){return t.round===last;});
+ var open=cur.filter(function(t){return !t.winner;});
+ if(open.length)return {ties:[],notes:['Waiting on '+open.map(function(t){return (t.label||t.team1+' v '+t.team2)+(t.complete?' (level)':'');}).join(', ')+' before the next ties can be suggested.']};
+ var seed=function(n){return ranks[n]||99;};
+ var sorted=cur.slice().sort(function(a,b){return Math.min(seed(a.team1),seed(a.team2))-Math.min(seed(b.team1),seed(b.team2))||a.tie-b.tie;});
+ var date=(function(){var m=String(cur[0].date).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return '';var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]+7));return d.toISOString().slice(0,10);})();
+ var out=[];
+ if(sorted.length>=2){var a=sorted[0].winner,b=sorted[1].winner;
+  out.push({date:date,team1No:byName[a],team2No:byName[b],team1:a,team2:b,label:'Final'});}
+ else notes.push('Only one tie was played in the last round, so there is nothing to pair for a Final.');
+ if(sorted.length>=3){
+  var low=sorted[sorted.length-1],played={};cur.forEach(function(t){played[t.team1]=played[t.team2]=1;});
+  var byes=teams.filter(function(t){return !played[t.name];});
+  if(byes.length===1)out.push({date:date,team1No:byName[low.loser],team2No:byes[0].no,team1:low.loser,team2:byes[0].name,label:'Consolation plate'});
+  else notes.push(byes.length?'More than one team had a bye, so the plate is not suggested; add it yourself.':'Every team played, so there is no bye team to meet the loser of '+(low.label||'the lowest tie')+'.');
+ }
+ return {ties:out,notes:notes};
+}
+function finalsSuggestNext_(comp){
+ comp=String(comp||'').trim();var v=finalsView_(comp),src='';
+ try{var d=sbGet_('comp_drafts','select=source_comp&draft_id=eq.'+encodeURIComponent('finals:'+comp));src=(d.ok&&d.data[0]&&d.data[0].source_comp)||'';}catch(e){}
+ var r=fnNextTies_(v.ties,v.teams,src?fnLadderRanks_(src):{});
+ return {ok:true,comp:comp,ties:r.ties,notes:r.notes};
+}
