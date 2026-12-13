@@ -41,15 +41,20 @@ console.log(n+' tests');
  c2.finalsView_=()=>({ties:[{label:'Grand Final',winner:''}]});assert.equal(c2.finalsForReport_('S')[0].premiers,'');console.log('PASS report premiers only once the Grand Final has a winner');}
 {const c3={};vm.createContext(c3);vm.runInContext(fs.readFileSync('app-script/FinalsAdmin.gs','utf8'),c3);
  const T=(round,tie,label,t1,t2,r1,r2,w,l,extra)=>Object.assign({round,tie,date:'2026-12-09',label,team1:t1,team2:t2,rubbers1:r1,rubbers2:r2,played:5,expected:5,complete:true,winner:w,loser:l,decidedBy:'rubbers'},extra||{});
- const view={premiers:'',ties:[T(1,1,'Semi Final 1 (1st v 4th)','Wyoming','Gosford',3,2,'Wyoming','Gosford'),T(1,2,'Semi Final 2 (2nd v 3rd)','Blackwall','Long Jetty',1,4,'Long Jetty','Blackwall'),T(1,3,'Semi Final 3 (5th v 6th)','Killarney','Erina',4,1,'Killarney','Erina'),
-  {round:2,tie:1,date:'2026-12-16',label:'Grand Final',team1:'Wyoming',team2:'Long Jetty',rubbers1:0,rubbers2:0,played:0,expected:5,complete:false,winner:'',loser:'',decidedBy:''},
-  {round:2,tie:2,date:'2026-12-16',label:'Plate',team1:'Killarney',team2:'Woy Woy',rubbers1:0,rubbers2:0,played:0,expected:5,complete:false,winner:'',loser:'',decidedBy:''}]};
- const svg=c3.fnBracketSvg_(view,{Wyoming:1,Blackwall:2,'Long Jetty':3,Gosford:4,Killarney:5,Erina:6,'Woy Woy':7},{title:'Finals <2026> & co'});
- test('bracket svg: well formed, escaped, all teams, scores, winner links, bye box',()=>{
+ const P=(round,tie,label,t1,t2)=>({round,tie,date:'2026-12-16',label,team1:t1,team2:t2,rubbers1:0,rubbers2:0,played:0,expected:5,complete:false,winner:'',loser:'',decidedBy:''});
+ const ranks={Wyoming:1,Blackwall:2,'Long Jetty':3,Killarney:4,Gosford:5,Erina:6,'Woy Woy':7};
+ const view={premiers:'',ties:[T(1,1,'Semi Final 1 (1st v 4th)','Wyoming','Gosford',3,2,'Wyoming','Gosford'),T(1,2,'Semi Final 2 (2nd v 3rd)','Blackwall','Long Jetty',1,4,'Long Jetty','Blackwall'),T(1,3,'Semi Final 3 (5th v 6th)','Killarney','Erina',4,1,'Killarney','Erina'),P(2,1,'Final','Wyoming','Long Jetty'),P(2,2,'Consolation plate','Erina','Woy Woy')]};
+ const svg=c3.fnBracketSvg_(view,ranks,{title:'Finals <2026> & co'});
+ test('bracket svg: escaped title, results style with W/L and scores, upcoming ties as Vs boxes with weekday date',()=>{
   assert.ok(svg.startsWith('<svg')&&svg.endsWith('</svg>'));assert.ok(svg.includes('Finals &lt;2026&gt; &amp; co'));
-  ['Wyoming','Gosford','Blackwall','Long Jetty','Killarney','Erina','Woy Woy','Grand Final','Plate'].forEach(n=>assert.ok(svg.includes(n),n));
-  assert.ok(svg.includes('1st  Wyoming')&&svg.includes('7th  Woy Woy'));assert.ok(svg.includes('>BYE<'));
-  assert.equal((svg.match(/<path /g)||[]).length,4);assert.equal((svg.match(/stroke-dasharray/g)||[]).length,0);
-  assert.equal((svg.match(/<rect /g)||[]).length,1+ 6+2+2+1+0*1+1-1+0);});
- test('ordinals, dates, empty view',()=>{assert.equal(c3.fnOrdinal_(11),'11th');assert.equal(c3.fnOrdinal_(22),'22nd');assert.equal(c3.fnOrdinal_(3),'3rd');assert.equal(c3.fnShortDate_('2026-12-09'),'9 Dec 2026');assert.equal(c3.fnBracketSvg_({ties:[]},{}),'');});
- test('premiers shown once decided',()=>{assert.ok(c3.fnBracketSvg_(Object.assign({},view,{premiers:'Wyoming'}),{}).includes('Premiers: Wyoming'));assert.ok(!svg.includes('Premiers'));});}
+  ['1st WYOMING','5th GOSFORD','4th KILLARNEY','3rd LONG JETTY'].forEach(n=>assert.ok(svg.includes(n),n));
+  assert.ok(svg.includes('>W<')&&svg.includes('>L<'));assert.ok(svg.includes('Wed 16/12/26'));assert.ok(svg.includes('>Vs<'));assert.ok(svg.includes('Consolation plate'));
+  assert.ok(svg.includes('7th Woy Woy'));assert.ok(!svg.includes('BYE'));assert.ok(!svg.includes('stroke-dasharray'));});
+ test('lines: winners and the loser who plays on are joined; teams whose season ends have no line',()=>{
+  assert.equal((svg.match(/<path /g)||[]).length,4);});
+ test('premiers box beside the Final: empty until won, then the winner; semis never count as the final',()=>{
+  assert.ok(svg.includes('PREMIERS'));assert.equal((svg.match(/PREMIERS/g)||[]).length,1);
+  const done=JSON.parse(JSON.stringify(view));done.ties[3]=T(2,1,'Final','Wyoming','Long Jetty',3,2,'Wyoming','Long Jetty',{date:'2026-12-16'});done.premiers='Wyoming';
+  const s2=c3.fnBracketSvg_(done,ranks,{});assert.ok(s2.includes('Premiers: Wyoming'));assert.ok(/PREMIERS<\/text><rect[^>]*\/><text[^>]*>Wyoming</.test(s2));
+  assert.ok(c3.fnIsFinal_('Final')&&c3.fnIsFinal_('Grand Final')&&!c3.fnIsFinal_('Semi Final 1')&&!c3.fnIsFinal_('Consolation plate'));});
+ test('ordinals, dates, empty view',()=>{assert.equal(c3.fnOrdinal_(11),'11th');assert.equal(c3.fnOrdinal_(22),'22nd');assert.equal(c3.fnOrdinal_(3),'3rd');assert.equal(c3.fnShortDate_('2026-12-09'),'9 Dec 2026');assert.equal(c3.fnWeekdayDate_('2026-12-16'),'Wed 16/12/26');assert.equal(c3.fnBracketSvg_({ties:[]},{}),'');});}

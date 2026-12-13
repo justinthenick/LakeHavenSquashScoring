@@ -198,7 +198,7 @@ function finalsForReport_(srcComp){
  var list=finalsList_(srcComp).finals||[];
  return list.map(function(f){
   var v=finalsView_(f.comp),premiers='';
-  v.ties.forEach(function(t){if(t.winner&&/grand\s*final/i.test(t.label))premiers=t.winner;});
+  v.ties.forEach(function(t){if(t.winner&&fnIsFinal_(t.label))premiers=t.winner;});
   var svg='';try{svg=finalsBracket_(f.comp).svg;}catch(e){}
   return {comp:f.comp,ties:v.ties,premiers:premiers,svg:svg};
  });
@@ -214,87 +214,97 @@ function fnOrdinal_(n){var m=n%100,s=['th','st','nd','rd'];return n+((m>=11&&m<=
 function fnXml_(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function fnShortDate_(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return String(d||'');
  return Number(m[3])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1]+' '+m[1];}
+function fnWeekdayDate_(d){var m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return String(d||'');
+ var wd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(Date.UTC(+m[1],+m[2]-1,+m[3])).getUTCDay()];return wd+' '+Number(m[3])+'/'+m[2]+'/'+m[1].slice(2);}
+// "Final" / "Grand Final" decide the premiers; "Semi Final 1" does not.
+function fnIsFinal_(label){return /^\s*(grand\s+)?final\b/i.test(String(label||''));}
 function fnBracketSvg_(view,ranks,opts){
  opts=opts||{};ranks=ranks||{};
- var W=250,RH=34,GAPX=80,GAPY=34,HEAD=44,TOP=64,PAD=24,LAB=22,THEME={box:'#17607f',win:'#1f8a4c',lose:'#5b7a8a',text:'#ffffff',line:'#17607f',muted:'#5b6b73'};
+ var W=250,VW=215,RH=34,VH=40,GAPX=90,GAPY=36,HEAD=44,TOP=64,PAD=24,LAB=22,VHEAD=46,VMID=28,PW=215,PGAP=40,
+  C={box:'#17607f',edge:'#0f3f54',win:'#1f8a4c',lose:'#5b7a8a',text:'#ffffff',line:'#17607f',muted:'#5b6b73',ink:'#111111'};
  var ties=(view.ties||[]).slice().sort(function(a,b){return a.round-b.round||a.tie-b.tie;});
  if(!ties.length)return '';
  var rounds=[];ties.forEach(function(t){if(rounds.indexOf(t.round)<0)rounds.push(t.round);});
  var colOf={};rounds.forEach(function(r,i){colOf[r]=i;});
- function nm(t){return String(t||'');}
- function seed(t){return ranks[nm(t)]||99;}
- // boxes: ties, plus bye boxes for teams whose first appearance is after the first column
- var firstCol={},lastBox={},boxes=[],cols=rounds.map(function(){return [];});
+ function seed(t){return ranks[String(t||'')]||99;}
+ var firstCol={},lastBox={},links=[],rowY={},rowL={},rowR={};
  ties.forEach(function(t){[t.team1,t.team2].forEach(function(n){if(firstCol[n]==null)firstCol[n]=colOf[t.round];});});
- var links=[];
- // order ties inside each column; desired y comes from the boxes feeding them
- var rowY={};
  var colBoxes=rounds.map(function(){return [];});
  rounds.forEach(function(r,ci){
-  var here=ties.filter(function(t){return t.round===r;}).map(function(t){return {kind:'tie',t:t,col:ci};});
-  // bye boxes feeding this column (teams that first appear here and not in column 0)
+  var here=ties.filter(function(t){return t.round===r;}).map(function(t){return {kind:'tie',t:t,col:ci,vs:!(t.played>0)};});
   if(ci>0)here.forEach(function(b){[b.t.team1,b.t.team2].forEach(function(n){
-    if(firstCol[n]===ci&&!colBoxes[ci-1].some(function(x){return x.kind==='bye'&&x.team===n;}))colBoxes[ci-1].push({kind:'bye',team:n,col:ci-1});});});
+   if(firstCol[n]===ci&&!colBoxes[ci-1].some(function(x){return x.kind==='bye'&&x.team===n;}))colBoxes[ci-1].push({kind:'bye',team:n,col:ci-1});});});
   colBoxes[ci]=colBoxes[ci].concat(here);
  });
- // vertical placement, left to right
- var feeders={};
  colBoxes.forEach(function(list,ci){
   list.forEach(function(b){
-   b.h=b.kind==='tie'?LAB+2*RH:RH+LAB;
+   b.h=b.kind==='bye'?RH:(b.vs?VHEAD+VH+VMID+VH:LAB+2*RH);
    var ys=[];
-   if(b.kind==='tie'&&ci>0)[b.t.team1,b.t.team2].forEach(function(n){var p=lastBox[n];if(p&&rowY[p.id+'|'+n]!=null)ys.push(rowY[p.id+'|'+n]);});
-   b.want=ys.length?ys.reduce(function(a,c){return a+c;},0)/ys.length:null;
+   if(b.kind==='tie'&&ci>0)[b.t.team1,b.t.team2].forEach(function(n){var q=lastBox[n];if(q&&rowY[q.id+'|'+n]!=null)ys.push(rowY[q.id+'|'+n]);});
+   b.want=ys.length?ys.reduce(function(x,y){return x+y;},0)/ys.length:null;
    b.seed=b.kind==='tie'?Math.min(seed(b.t.team1),seed(b.t.team2)):seed(b.team);
   });
   list.sort(function(a,b){return (a.want==null?1e9:a.want)-(b.want==null?1e9:b.want)||a.seed-b.seed;});
   var y=TOP+HEAD;
   list.forEach(function(b,i){
-   b.id=ci+'.'+i;
-   var top=b.want!=null?Math.max(y,b.want-b.h/2):y;
-   b.y=top;y=top+b.h+GAPY;
-   b.x=PAD+ci*(W+GAPX);
-   if(b.kind==='tie'){rowY[b.id+'|'+b.t.team1]=b.y+LAB+RH/2;rowY[b.id+'|'+b.t.team2]=b.y+LAB+RH+RH/2;b.rows=[b.t.team1,b.t.team2];}
-   else{rowY[b.id+'|'+b.team]=b.y+LAB+RH/2;b.rows=[b.team];}
+   b.id=ci+'.'+i;b.x=PAD+ci*(W+GAPX);
+   var top=b.want!=null?Math.max(y,b.want-b.h/2):y;b.y=top;y=top+b.h+GAPY;
+   var off=(b.kind==='tie'&&b.vs)?(W-VW)/2:0,wd=(b.kind==='tie'&&b.vs)?VW:W;b.bx=b.x+off;b.bw=wd;
+   if(b.kind==='bye'){b.rows=[b.team];rowY[b.id+'|'+b.team]=b.y+RH/2;rowL[b.id+'|'+b.team]=b.bx;rowR[b.id+'|'+b.team]=b.bx+wd;}
+   else if(b.vs){b.rows=[b.t.team1,b.t.team2];rowY[b.id+'|'+b.t.team1]=b.y+VHEAD+VH/2;rowY[b.id+'|'+b.t.team2]=b.y+VHEAD+VH+VMID+VH/2;}
+   else{b.rows=[b.t.team1,b.t.team2];rowY[b.id+'|'+b.t.team1]=b.y+LAB+RH/2;rowY[b.id+'|'+b.t.team2]=b.y+LAB+RH+RH/2;}
+   if(b.kind==='tie')b.rows.forEach(function(n){rowL[b.id+'|'+n]=b.bx;rowR[b.id+'|'+n]=b.bx+wd;});
   });
-  // links into this column from the most recent earlier box of each team
   list.forEach(function(b){if(b.kind!=='tie')return;
-   b.rows.forEach(function(n){var p=lastBox[n];if(p)links.push({from:p,to:b,team:n,won:p.kind==='tie'&&p.t.winner===n,lost:p.kind==='tie'&&p.t.loser===n});});});
+   b.rows.forEach(function(n){var q=lastBox[n];if(q)links.push({from:q,to:b,team:n});});});
   list.forEach(function(b){b.rows.forEach(function(n){lastBox[n]=b;});});
-  list.forEach(function(b){if(b.kind==='bye')lastBox[b.team]=b;});
  });
- var H=0;colBoxes.forEach(function(l){l.forEach(function(b){if(b.y+b.h>H)H=b.y+b.h;});});
- var WIDTH=PAD*2+rounds.length*W+(rounds.length-1)*GAPX,HEIGHT=H+PAD;
- var out=[];
+ var H=0,right=0;
+ colBoxes.forEach(function(l){l.forEach(function(b){if(b.y+b.h>H)H=b.y+b.h;if(b.bx+b.bw>right)right=b.bx+b.bw;
+  if(b.kind==='tie'&&fnIsFinal_(b.t.label)&&right<b.bx+b.bw+PGAP+PW)right=b.bx+b.bw+PGAP+PW;});});
+ var WIDTH=right+PAD,HEIGHT=H+PAD,out=[];
  out.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+WIDTH+' '+HEIGHT+'" width="'+WIDTH+'" height="'+HEIGHT+'" font-family="Segoe UI, Helvetica, Arial, sans-serif">');
  out.push('<rect width="'+WIDTH+'" height="'+HEIGHT+'" fill="#ffffff"/>');
- out.push('<text x="'+PAD+'" y="34" font-size="24" font-weight="700" fill="'+THEME.line+'">'+fnXml_(opts.title||'Finals')+'</text>');
- if(view.premiers)out.push('<text x="'+(WIDTH-PAD)+'" y="34" font-size="20" font-weight="700" fill="'+THEME.win+'" text-anchor="end">Premiers: '+fnXml_(view.premiers)+'</text>');
- // column headings
- rounds.forEach(function(r,ci){var d=ties.filter(function(t){return t.round===r;})[0].date;
-  out.push('<text x="'+(PAD+ci*(W+GAPX))+'" y="'+(TOP+16)+'" font-size="14" font-weight="600" fill="'+THEME.muted+'">'+fnXml_(fnShortDate_(d))+'</text>');});
- // connector lines first, so boxes sit on top
+ out.push('<text x="'+PAD+'" y="34" font-size="24" font-weight="700" fill="'+C.line+'">'+fnXml_(opts.title||'Finals')+'</text>');
+ if(view.premiers)out.push('<text x="'+(WIDTH-PAD)+'" y="34" font-size="20" font-weight="700" fill="'+C.win+'" text-anchor="end">Premiers: '+fnXml_(view.premiers)+'</text>');
+ // a column heading only where the column shows results (upcoming ties carry their own date)
+ rounds.forEach(function(r,ci){var inCol=colBoxes[ci].filter(function(b){return b.kind==='tie'&&!b.vs;});if(!inCol.length)return;
+  out.push('<text x="'+(PAD+ci*(W+GAPX))+'" y="'+(TOP+16)+'" font-size="14" font-weight="600" fill="'+C.muted+'">'+fnXml_(fnShortDate_(inCol[0].t.date))+'</text>');});
  links.forEach(function(l){
-  var y1=rowY[l.from.id+'|'+l.team],y2=rowY[l.to.id+'|'+l.team],x1=l.from.x+W,x2=l.to.x,mx=x1+(x2-x1)/2;
-  var stroke=l.won?THEME.win:THEME.line,dash=l.lost?' stroke-dasharray="6 5"':'',w=l.won?3:1.6;
-  out.push('<path d="M'+x1+' '+y1+' H'+mx+' V'+y2+' H'+x2+'" fill="none" stroke="'+stroke+'" stroke-width="'+w+'"'+dash+(l.lost?' opacity="0.55"':'')+'/>');});
- function row(x,y,name,sub,state,score){
-  var fill=state==='win'?THEME.win:(state==='lose'?THEME.lose:THEME.box),label=(sub?fnOrdinal_(sub)+'  ':'')+name;
-  if(label.length>26)label=label.slice(0,25)+'…';
-  var s='<rect x="'+x+'" y="'+y+'" width="'+W+'" height="'+(RH-3)+'" rx="9" fill="'+fill+'"/>';
-  s+='<text x="'+(x+12)+'" y="'+(y+(RH-3)/2+5)+'" font-size="15" font-weight="'+(state==='win'?'700':'500')+'" fill="'+THEME.text+'">'+fnXml_(label)+'</text>';
-  if(score!==''&&score!=null)s+='<text x="'+(x+W-12)+'" y="'+(y+(RH-3)/2+5)+'" font-size="16" font-weight="700" fill="'+THEME.text+'" text-anchor="end">'+fnXml_(score)+'</text>';
-  return s;}
+  var k1=l.from.id+'|'+l.team,k2=l.to.id+'|'+l.team,y1=rowY[k1],y2=rowY[k2],x1=rowR[k1],x2=rowL[k2],mx=x1+(x2-x1)/2;
+  out.push('<path d="M'+x1+' '+y1+' H'+mx+' V'+y2+' H'+x2+'" fill="none" stroke="'+C.line+'" stroke-width="2"/>');});
+ function row(x,y,label,state,mark,score){
+  var fill=state==='win'?C.win:(state==='lose'?C.lose:C.box);if(label.length>24)label=label.slice(0,23)+'…';
+  var h=RH-3,ty=y+h/2+5,r='<rect x="'+x+'" y="'+y+'" width="'+W+'" height="'+h+'" rx="9" fill="'+fill+'"/>';
+  r+='<text x="'+(x+12)+'" y="'+ty+'" font-size="15" font-weight="'+(state==='win'?'700':'600')+'" fill="'+C.text+'">'+fnXml_(label)+'</text>';
+  if(mark)r+='<text x="'+(x+W-64)+'" y="'+ty+'" font-size="15" font-weight="700" fill="'+C.text+'" text-anchor="middle">'+mark+'</text>';
+  if(score!==''&&score!=null)r+='<text x="'+(x+W-14)+'" y="'+ty+'" font-size="17" font-weight="700" fill="'+C.text+'" text-anchor="end">'+fnXml_(score)+'</text>';
+  return r;}
+ function vbox(x,y,w,text){var t=String(text||'');if(t.length>22)t=t.slice(0,21)+'…';
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+VH+'" rx="9" fill="'+C.box+'" stroke="'+C.edge+'" stroke-width="1.5"/>'+(t?'<text x="'+(x+w/2)+'" y="'+(y+VH/2+6)+'" font-size="18" fill="'+C.text+'" text-anchor="middle">'+fnXml_(t)+'</text>':'');}
  colBoxes.forEach(function(list){list.forEach(function(b){
-  if(b.kind==='bye'){out.push('<text x="'+b.x+'" y="'+(b.y+14)+'" font-size="12" font-weight="600" fill="'+THEME.muted+'">BYE</text>');
-   out.push(row(b.x,b.y+LAB,b.team,ranks[b.team],'',''));return;}
-  var t=b.t,started=t.played>0,s1=started?t.rubbers1:'',s2=started?t.rubbers2:'';
-  var st1=t.winner?(t.winner===t.team1?'win':'lose'):'',st2=t.winner?(t.winner===t.team2?'win':'lose'):'';
-  out.push('<text x="'+b.x+'" y="'+(b.y+14)+'" font-size="13" font-weight="700" fill="'+THEME.line+'">'+fnXml_(t.label||'Tie')+'</text>');
-  out.push(row(b.x,b.y+LAB,t.team1,ranks[t.team1],st1,s1));
-  out.push(row(b.x,b.y+LAB+RH,t.team2,ranks[t.team2],st2,s2));
-  if(t.complete&&!t.winner)out.push('<text x="'+(b.x+W)+'" y="'+(b.y+14)+'" font-size="12" fill="#b45309" text-anchor="end">level — to be decided</text>');
-  else if(t.winner&&t.decidedBy&&t.decidedBy!=='rubbers')out.push('<text x="'+(b.x+W)+'" y="'+(b.y+14)+'" font-size="12" fill="'+THEME.muted+'" text-anchor="end">on '+fnXml_(t.decidedBy)+'</text>');
+  if(b.kind==='bye'){var tx=(ranks[b.team]?fnOrdinal_(ranks[b.team])+' ':'')+b.team;
+   out.push('<rect x="'+b.bx+'" y="'+b.y+'" width="'+b.bw+'" height="'+(RH+4)+'" rx="9" fill="'+C.box+'" stroke="'+C.edge+'" stroke-width="1.5"/><text x="'+(b.bx+b.bw/2)+'" y="'+(b.y+(RH+4)/2+6)+'" font-size="17" fill="'+C.text+'" text-anchor="middle">'+fnXml_(tx)+'</text>');return;}
+  var t=b.t,ctr=b.bx+b.bw/2;
+  if(b.vs){
+   out.push('<text x="'+ctr+'" y="'+(b.y+18)+'" font-size="19" fill="'+C.ink+'" text-anchor="middle">'+fnXml_(t.label||'Tie')+'</text>');
+   out.push('<text x="'+ctr+'" y="'+(b.y+39)+'" font-size="19" fill="'+C.ink+'" text-anchor="middle">'+fnXml_(fnWeekdayDate_(t.date))+'</text>');
+   out.push(vbox(b.bx,b.y+VHEAD,b.bw,t.team1));
+   out.push('<text x="'+ctr+'" y="'+(b.y+VHEAD+VH+19)+'" font-size="19" fill="'+C.ink+'" text-anchor="middle">Vs</text>');
+   out.push(vbox(b.bx,b.y+VHEAD+VH+VMID,b.bw,t.team2));
+  }else{
+   var s1=t.rubbers1,s2=t.rubbers2,st1=t.winner?(t.winner===t.team1?'win':'lose'):'',st2=t.winner?(t.winner===t.team2?'win':'lose'):'';
+   out.push('<text x="'+b.bx+'" y="'+(b.y+14)+'" font-size="13" font-weight="700" fill="'+C.line+'">'+fnXml_(t.label||'Tie')+'</text>');
+   out.push(row(b.bx,b.y+LAB,(ranks[t.team1]?fnOrdinal_(ranks[t.team1])+' ':'')+String(t.team1).toUpperCase(),st1,st1==='win'?'W':(st1==='lose'?'L':''),s1));
+   out.push(row(b.bx,b.y+LAB+RH,(ranks[t.team2]?fnOrdinal_(ranks[t.team2])+' ':'')+String(t.team2).toUpperCase(),st2,st2==='win'?'W':(st2==='lose'?'L':''),s2));
+   if(t.complete&&!t.winner)out.push('<text x="'+(b.bx+W)+'" y="'+(b.y+14)+'" font-size="12" fill="#b45309" text-anchor="end">level — to be decided</text>');
+   else if(t.winner&&t.decidedBy&&t.decidedBy!=='rubbers')out.push('<text x="'+(b.bx+W)+'" y="'+(b.y+14)+'" font-size="12" fill="'+C.muted+'" text-anchor="end">on '+fnXml_(t.decidedBy)+'</text>');
+  }
+  if(fnIsFinal_(t.label)){ // premiers box to the right of the final, empty until it is won
+   var py=b.y+(b.vs?VHEAD+VH+(VMID)/2-VH/2:LAB+RH-VH/2+0),px=b.bx+b.bw+PGAP;
+   out.push('<text x="'+(px+PW/2)+'" y="'+(py-8)+'" font-size="13" font-weight="700" fill="'+C.muted+'" text-anchor="middle">PREMIERS</text>');
+   out.push(vbox(px,py,PW,t.winner||''));
+  }
  });});
  out.push('</svg>');
  return out.join('');
@@ -307,6 +317,6 @@ function fnLadderRanks_(srcComp){
 function finalsBracket_(comp){
  comp=String(comp||'').trim();var v=finalsView_(comp),src='';
  try{var d=sbGet_('comp_drafts','select=source_comp&draft_id=eq.'+encodeURIComponent('finals:'+comp));src=(d.ok&&d.data[0]&&d.data[0].source_comp)||'';}catch(e){}
- var premiers='';v.ties.forEach(function(t){if(t.winner&&/grand\s*final/i.test(t.label))premiers=t.winner;});v.premiers=premiers;
+ var premiers='';v.ties.forEach(function(t){if(t.winner&&fnIsFinal_(t.label))premiers=t.winner;});v.premiers=premiers;
  return {ok:true,comp:comp,svg:fnBracketSvg_(v,src?fnLadderRanks_(src):{},{title:'Finals — '+(src||comp)})};
 }
