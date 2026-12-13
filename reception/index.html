@@ -28,6 +28,7 @@
   .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:6px}
   .tile{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 18px;text-align:left;display:flex;flex-direction:column;gap:3px;min-height:84px}
+  .teamhead{font-size:20px;font-weight:800;margin:20px 0 6px;color:var(--ink)}
   .tile:active{transform:scale(.985)}
   .tile .nm{font-size:22px;font-weight:800;line-height:1.15}
   .tile .meta{font-size:15px;color:var(--muted)}
@@ -74,7 +75,7 @@
     <input id="search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Start typing your name…" aria-label="Search your name">
     <div class="chips" id="chips"></div>
     <div id="homeMsg"></div>
-    <div class="grid" id="tiles"></div>
+    <div id="tiles"></div>
   </div>
   <div class="footer"><button class="subbtn" id="subStart" type="button">Not on the list? I’m subbing in</button></div>
 </section>
@@ -183,14 +184,23 @@ function renderHome(){
   var chips=$('chips');clear(chips);
   var teams=[];board.players.forEach(function(p){if(teams.indexOf(p.team)<0)teams.push(p.team);});teams.sort();
   if(teams.length>1){[''].concat(teams).forEach(function(t){var c=el('button','chip'+(team===t?' on':''),t||'Everyone');c.type='button';c.onclick=function(){team=t;renderHome();};chips.appendChild(c);});}
-  var q=query.trim().toLowerCase(),list=board.players.filter(function(p){return (!team||p.team===team)&&(!q||p.name.toLowerCase().indexOf(q)>=0);});
+  var q=query.trim().toLowerCase();
   var host=$('tiles');clear(host);$('homeMsg').replaceChildren();
+  var groups={},n=0;
+  board.players.forEach(function(p){if(q&&p.name.toLowerCase().indexOf(q)<0)return;
+    p.slots.forEach(function(sl){if(team&&p.team!==team)return;var g=groups[p.team]||(groups[p.team]={vs:[],rows:[]});
+      if(g.vs.indexOf(sl.vs)<0)g.vs.push(sl.vs);g.rows.push({p:p,s:sl});n++;});});
   if(!board.players.length)$('homeMsg').appendChild(el('div','empty','No matches are scheduled for today. Subbing in? Use the button below.'));
-  else if(!list.length)$('homeMsg').appendChild(el('div','empty','No one matches that. Check the spelling, or use the button below if you’re subbing in.'));
-  list.forEach(function(p){
-    var t=el('button','tile'+(p.arrived?' arrived':'')+(p.isSub?' sub':''));t.type='button';
-    t.appendChild(el('span','nm',p.name));t.appendChild(el('span','meta',p.team+' · '+p.slots.map(function(s){return 'Line '+s.line;}).join(', ')));
-    t.onclick=function(){openConfirm(p);};host.appendChild(t);});
+  else if(!n)$('homeMsg').appendChild(el('div','empty','No one matches that. Check the spelling, or use the button below if you’re subbing in.'));
+  Object.keys(groups).sort().forEach(function(tm){var g=groups[tm];
+    host.appendChild(el('h2','teamhead',tm+' v '+g.vs.join(' / ')));
+    var grid=el('div','grid');
+    g.rows.sort(function(x,y){return (x.s.line-y.s.line)||x.p.name.localeCompare(y.p.name);}).forEach(function(r){
+      var t=el('button','tile'+(r.s.arrived?' arrived':'')+(r.p.isSub?' sub':''));t.type='button';
+      t.appendChild(el('span','nm',r.p.name));
+      t.appendChild(el('span','meta','Line '+r.s.line+(r.s.court?' · Court '+r.s.court:'')));
+      t.onclick=function(){openConfirm(r.p);};grid.appendChild(t);});
+    host.appendChild(grid);});
 }
 $('search').oninput=function(){query=this.value;renderHome();};
 setInterval(function(){if($('home').classList.contains('active')&&!query)loadBoard();},20000);
