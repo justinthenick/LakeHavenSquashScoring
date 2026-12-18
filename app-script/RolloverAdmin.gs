@@ -17,8 +17,9 @@ function rolloverLoadSource_(comp){
  var list=keys.filter(function(id){return contacts[id];}).map(function(id){
   var c=cand[id],r=rb[id],k=contacts[id],line=c.previousLine||(r&&r.previousLine)||null;
   var o={key:id,playerId:id,name:k.name,email:k.email||'',phone:k.phone||'',previousLine:line,previousTeam:c.previousTeam||'',role:c.role,returning:true,
-   points:r?r.points:null,played:r?r.played:0,avg:r&&r.played?r.avg:null,winPct:r?r.winPct:null,rallyDiff:r?r.rallyDiff:null,confidence:r?r.confidence:'low'};
-  if(r&&r.played&&line){o.perf=r.perf;o.rating=rvIndex_(r.perf,line);o.previousAvg=r.avg;}
+   points:r?r.points:null,played:r?r.played:0,possible:(s.possible&&s.possible[id])||0,avg:r&&r.played?r.avg:null,winPct:r?r.winPct:null,rallyDiff:r?r.rallyDiff:null,confidence:r?r.confidence:'low'};
+  if(r&&r.played>=RV_MIN_RUBBERS&&line){o.perf=r.perf;o.rating=rvIndex_(r.perf,line);o.previousAvg=r.avg;}
+  else if(r&&r.played&&line){o.perf=r.perf;o.previousAvg=r.avg;o.expectedLine=line;o.ratingSource='unrated';}
   else{o.expectedLine=line||'';o.ratingSource='unrated';}
   return o;});
  // finishing position within last season's line, on ladder points (ties share a position)
@@ -28,7 +29,7 @@ function rolloverLoadSource_(comp){
  var comps=sbGet_('comps','select=*&comp_ref=eq.'+encodeURIComponent(comp)),row=(comps.ok&&comps.data[0])||{};
  var rules={pointsToWin:row.points_per_game||15,winByTwo:!!row.win_by_two,bestOf:row.best_of||5,scanRequired:row.scan_required!==false,warmupSeconds:row.warmup_seconds==null?180:row.warmup_seconds};
  var lines=0;list.forEach(function(p){if(p.previousLine>lines)lines=p.previousLine;});
- return {ok:true,comp:comp,sourceTeams:data.teams.length,sourceLines:lines,sourceRounds:(s.rounds||[]).length,candidates:list,rules:rules,hasWorkbook:!!row.output_workbook_id,warnings:s.warnings||[]};
+ return {ok:true,comp:comp,sourceTeams:data.teams.length,sourceLines:lines,sourceRounds:(s.rounds||[]).length,candidates:list,minRubbers:RV_MIN_RUBBERS,rules:rules,hasWorkbook:!!row.output_workbook_id,warnings:s.warnings||[]};
 }
 
 function rvCheckConfig_(cfg){
@@ -48,7 +49,7 @@ function rolloverGenerate_(cfg){
   var key=n.playerId?String(n.playerId):'new'+(i+1);if(seen[key])return;seen[key]=1;
   noms.push({key:key,playerId:n.playerId||'',name:name,email:String(n.email||'').trim(),phone:String(n.phone||'').trim(),isNew:!n.playerId,
    rating:typeof n.rating==='number'?n.rating:undefined,perf:n.perf,previousLine:n.previousLine||null,previousTeam:n.previousTeam||'',previousAvg:n.previousAvg==null?null:n.previousAvg,
-   played:n.played||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,ruleMove:n.ruleMove||'',pinLine:n.pinLine||'',notes:[]});
+   played:n.played||0,possible:n.possible||0,winPct:n.winPct==null?null:n.winPct,rallyDiff:n.rallyDiff==null?null:n.rallyDiff,confidence:n.confidence||'low',expectedLine:n.expectedLine,ratingSource:n.ratingSource,ruleMove:n.ruleMove||'',pinLine:n.pinLine||'',notes:[]});
  });
  if(noms.length<k.teams)throw new Error('Only '+noms.length+' players are nominated for '+k.teams+' teams.');
  rvResolveRatings_(noms,k.lines);

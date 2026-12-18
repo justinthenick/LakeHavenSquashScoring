@@ -2017,7 +2017,7 @@ function buildCompetitionStandings_(data, rules){
  data.teams.forEach(function(t){ts[t.team_id]=t;});
  data.matches.forEach(function(m){results[m.fixture_id]=m;});
  var teamNos=data.teams.map(function(t){return t.team_no;}).sort(function(a,b){return a-b;});
- var nn={}, teams={}, individuals={}, playerRounds={}, rubbers=[], ties={}, rounds={}, scheduled={}, participation={};
+ var nn={}, teams={}, individuals={}, playerRounds={}, rubbers=[], ties={}, rounds={}, scheduled={}, participation={}, possible={};
  data.teams.forEach(function(t){nn[t.team_name]=t.team_no;teams[t.team_no]={team:t.team_name,teamNo:t.team_no,played:0,won:0,lost:0,drawn:0,gf:0,ga:0,points:0,rf:0,ra:0,rd:0,byRound:{}};});
  fx.forEach(function(f){
   var r=Number(f.round);rounds[r]=f.scheduled; participation[r]=participation[r]||{};
@@ -2035,6 +2035,7 @@ function buildCompetitionStandings_(data, rules){
   t.count++;if(dbl)t.scr++;else{t.ga+=g1;t.gb+=g2;if(g1>g2)t.wa++;if(g2>g1)t.wb++;var trp=rallyPoints_(m.score_line);t.ra_+=trp[0];t.rb_+=trp[1];}
   var rb={fixtureId:f.fixture_id,round:r,line:Number(f.line),t1no:t1.team_no,t2no:t2.team_no,p1Actual:ps[m.player1_id]||'',p2Actual:ps[m.player2_id]||'',ip1:0,ip2:0};
   [1,2].forEach(function(side){var pid=f['player'+side+'_id'];if(!pid)return;
+   possible[pid]=(possible[pid]||0)+1;
    var actual=m['player'+side+'_id'],g=side===1?g1:g2,opp=side===1?g2:g1;
    var eligible=actual===pid&&!m['sub'+side],absent=!eligible||(walk&&g===0);
    var entries=scheduled[pid][r],cell={kind:'away'};
@@ -2045,6 +2046,7 @@ function buildCompetitionStandings_(data, rules){
     rb['ip'+side]=cell.value;var ti=side===1?t1:t2;
     var p=individuals[pid]||(individuals[pid]={playerId:pid,player:ps[pid]||pid,team:ti.team_name,played:0,won:0,lost:0,points:0,rf:0,ra:0,rd:0,lines:{}});
     p.played++;p.points+=cell.value;if(g>opp)p.won++;else p.lost++;p.lines[f.line]=(p.lines[f.line]||0)+1;
+    if(walk){p.wo=(p.wo||0)+1;p.woPts=(p.woPts||0)+cell.value;}
     var rp=rallyPoints_(m.score_line);p.rf+=rp[side-1];p.ra+=rp[2-side];
    }
   });rubbers.push(rb);
@@ -2057,7 +2059,7 @@ function buildCompetitionStandings_(data, rules){
  var currentRoster=roster.filter(function(p){return p.player_id&&ts[p.team_id];}).map(function(p){var t=ts[p.team_id];return {playerId:p.player_id,player:ps[p.player_id]||p.player_id,teamNo:t.team_no,teamName:t.team_name,line:Number(p.line)};});
  var inds=Object.keys(individuals).map(function(k){return individuals[k];}).map(function(p){p.rd=p.rf-p.ra;return p;}).sort(indTieCmp_);
  inds.forEach(function(p){p.line=Object.keys(p.lines).map(function(l){return 'L'+l;}).join(',');p.compRank=1+inds.filter(function(x){return x.points>p.points;}).length;p.lineRank=1+inds.filter(function(x){return x.points>p.points&&Object.keys(x.lines)[0]===Object.keys(p.lines)[0];}).length;});
- return {ok:true,comp:data.comp,teams:Object.keys(teams).map(function(k){var t=teams[k];t.rd=t.rf-t.ra;return t;}).sort(teamTieCmp_).map(function(t,i,all){t.rank=1+all.filter(function(x){return teamTieCmp_(t,x)>0;}).length;t.tied=all.some(function(x){return x!==t&&teamTieCmp_(x,t)===0;});return t;}),individuals:inds,rounds:Object.keys(rounds).map(Number).sort(function(a,b){return a-b;}),dateByRound:rounds,byes:byes,scheduled:scheduled,playerRounds:playerRounds,currentRoster:currentRoster,nameToNo:nn,teamNos:teamNos,rubbers:rubbers,warnings:warnings,rosterError:'',scratches:0,notes:{individual:'Only the scheduled match earns individual points; substitutes contribute to their team only',scratch:'double scratches give each team 1.5 points'}};
+ return {ok:true,comp:data.comp,teams:Object.keys(teams).map(function(k){var t=teams[k];t.rd=t.rf-t.ra;return t;}).sort(teamTieCmp_).map(function(t,i,all){t.rank=1+all.filter(function(x){return teamTieCmp_(t,x)>0;}).length;t.tied=all.some(function(x){return x!==t&&teamTieCmp_(x,t)===0;});return t;}),individuals:inds,rounds:Object.keys(rounds).map(Number).sort(function(a,b){return a-b;}),dateByRound:rounds,byes:byes,scheduled:scheduled,playerRounds:playerRounds,possible:possible,currentRoster:currentRoster,nameToNo:nn,teamNos:teamNos,rubbers:rubbers,warnings:warnings,rosterError:'',scratches:0,notes:{individual:'Only the scheduled match earns individual points; substitutes contribute to their team only',scratch:'double scratches give each team 1.5 points'}};
 }
 function loadCompetitionData_(comp){
  function get(t,q){return requireSb_(sbGet_(t,q)).data;}

@@ -3,6 +3,9 @@
 // Admin wrappers live in Security.gs; persistence and launch are in RolloverAdmin.gs.
 
 var RV_LINE_STEP = 3;         // rating gap between adjacent lines; performance (about +/-2.5) can only move players near a line boundary
+var RV_MIN_RUBBERS = 6;       // fewer real rubbers than this: hold the player on their previous line (no rating change)
+var RV_FULL_RUBBERS = 9;      // 6 to 8 rubbers: may move at most one line, and only on clear evidence
+var RV_CLEAR_MOVE = 1.0;      // performance must be this far above/below a line's typical 3.5 to justify a partial-season move
 var RV_SHRINK_K = 3;          // a player needs ~3 rubbers before their own average outweighs the comp average
 
 function rvClamp_(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
@@ -15,7 +18,9 @@ function rvIndex_(perf,line){return rvR2_((5-(Number(line)||3))*RV_LINE_STEP+(pe
 // Performance on the individual-points scale (about 1 to 6). Average points per rubber dominates (75%),
 // then win rate (15%) and rally-point difference per rubber (10%); small samples are pulled toward the comp mean.
 function rvRatings_(standings){
- var inds=(standings&&standings.individuals)||[],played=inds.filter(function(p){return p.played>0;});
+ // Walkover wins are free points, not real rubbers: leave them out of games played, points and wins.
+ var inds=((standings&&standings.individuals)||[]).map(function(p){var wo=p.wo||0;return Object.assign({},p,{played:(p.played||0)-wo,points:(p.points||0)-(p.woPts||0),won:(p.won||0)-wo});});
+ var played=inds.filter(function(p){return p.played>0;});
  var mean=played.length?played.reduce(function(a,p){return a+p.points/p.played;},0)/played.length:3.5;
  return inds.map(function(p){
   var n=p.played||0,avg=n?p.points/n:mean,shrunk=(avg*n+mean*RV_SHRINK_K)/(n+RV_SHRINK_K);
@@ -35,7 +40,7 @@ function rvResolveRatings_(nominees,lines){
   n.notes=n.notes||[];
   if(typeof n.rating==='number'&&n.rating!==0&&n.ratingSource!=='unrated'&&n.ratingSource!=='line')return;
   var el=Number(n.expectedLine)||0;
-  if(el>=1&&el<=5){n.rating=rvIndex_(3.5,el);n.ratingSource='line';n.confidence='low';n.notes.push('No rating yet: placed as an average line '+el+' player (rating '+n.rating+').');}
+  if(el>=1&&el<=5){n.rating=rvIndex_(3.5,el);n.ratingSource='line';n.confidence='low';n.notes.push((n.played>0?'Too few rubbers to rate ('+n.played+'): ':'No rating yet: ')+'placed as an average line '+el+' player (rating '+n.rating+').');}
   else{n.rating=rvIndex_(3.5,3);n.ratingSource='unrated';n.confidence='low';n.notes.push('No rating or expected line: placed mid-field (rating '+n.rating+'). Please set an expected line.');}
  });
  return nominees;
@@ -139,7 +144,9 @@ function rvFixtureRows_(comp,rounds,lines){
 
 // Promotion / relegation rule. Per previous line, the top N performers (by performance against that line) move up one
 // line and the bottom N move down one (line 1 winners and the last line's losers stay). Admin overrides per player:
-// ruleMove 'up' | 'down' | 'stay'. Only players with at least 3 rubbers are ranked automatically.
+// ruleMove 'up' | 'down' | 'stay'. Attendance rules (admin overrides above still win): under RV_MIN_RUBBERS real rubbers the
+// player is held on their previous line; RV_MIN_RUBBERS to RV_FULL_RUBBERS-1 may move one line only on clear evidence;
+// only players with RV_FULL_RUBBERS or more rubbers are ranked for the automatic promotion rule.
 function rvForcedLines_(nominees,cfg){
  var N=Math.max(0,Math.floor(Number(cfg.promo)||0)),L=Number(cfg.lines),forced={},byLine={};
  nominees.forEach(function(n){
@@ -148,7 +155,12 @@ function rvForcedLines_(nominees,cfg){
   if(mv==='stay'&&pl){forced[n.key]={line:pl,why:'Kept on line '+pl+' by the admin.'};return;}
   if(mv==='up'&&pl){var u=Math.max(1,pl-1);forced[n.key]={line:u,why:u<pl?'Promoted from line '+pl+' to line '+u+' by the admin.':'Nominated for promotion but already on line 1.'};return;}
   if(mv==='down'&&pl){var d=Math.min(L,pl+1);forced[n.key]={line:d,why:d>pl?'Relegated from line '+pl+' to line '+d+' by the admin.':'Nominated for relegation but already on the last line.'};return;}
-  if(N&&pl&&n.perf!=null&&n.played>=3&&n.previousAvg!=null)(byLine[pl]=byLine[pl]||[]).push(n);
+  var pn=n.played||0;
+  if(pl&&pl<=L&&pn<RV_MIN_RUBBERS){forced[n.key]={line:pl,why:'Held on line '+pl+': played only '+pn+(n.possible?' of '+n.possible+' possible':'')+' rubbers (minimum '+RV_MIN_RUBBERS+'), so last season is not enough to move them.'};return;}
+  if(pl&&pl<=L&&pn<RV_FULL_RUBBERS){
+   var dev=n.perf!=null?n.perf-3.5:0,to=dev>=RV_CLEAR_MOVE?Math.max(1,pl-1):(dev<=-RV_CLEAR_MOVE?Math.min(L,pl+1):pl);
+   forced[n.key]={line:to,why:to===pl?'Kept on line '+pl+': only '+pn+(n.possible?' of '+n.possible+' possible':'')+' rubbers (fewer than '+RV_FULL_RUBBERS+'), and the results are not clear enough to move them.':(to<pl?'Promoted':'Relegated')+' one line only, from line '+pl+' to line '+to+': '+pn+(n.possible?' of '+n.possible+' possible':'')+' rubbers, but the results are clear ('+(n.previousAvg!=null?n.previousAvg+' avg':'performance '+rvR2_(n.perf))+').'};return;}
+  if(N&&pl&&n.perf!=null&&n.previousAvg!=null)(byLine[pl]=byLine[pl]||[]).push(n);
  });
  Object.keys(byLine).forEach(function(k){
   var l=Number(k),arr=byLine[k].sort(function(a,b){return b.perf-a.perf||(a.name<b.name?-1:1);}),c=Math.min(N,Math.floor(arr.length/2));

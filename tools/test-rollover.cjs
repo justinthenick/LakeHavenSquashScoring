@@ -40,7 +40,7 @@ test('fixture rows use the existing id format',()=>{const rows=c.rvFixtureRows_(
   assert.ok(x.roster.some(r=>r.player==='Newbie One'&&r.playerId===''&&r.email==='n@x.com'));assert.throws(()=>c.rvLaunchPlan_(Object.assign({},d,{cfg:Object.assign({},d.cfg,{newComp:'x y'})}),null),/code/);});
 }
 {
- const T=7,mkp=(i,line,perf)=>({key:'q'+i,playerId:'Q'+i,name:'Q '+i,previousLine:line,perf,rating:c.rvIndex_(perf,line),played:8,previousAvg:perf,winPct:50});
+ const T=7,mkp=(i,line,perf)=>({key:'q'+i,playerId:'Q'+i,name:'Q '+i,previousLine:line,perf,rating:c.rvIndex_(perf,line),played:10,previousAvg:perf,winPct:50});
  const ps=[];for(let l=1;l<=5;l++)for(let j=0;j<T;j++)ps.push(mkp((l-1)*T+j,l,5.5-j*0.5));       // within a line: j=0 best ... j=6 worst
  const forced=c.rvForcedLines_(ps,{promo:1,lines:5}),r=c.rvBuildTeams_(ps,{teams:T,lines:5},forced);
  const lineOf={};r.teams.forEach(t=>t.slots.forEach(s=>lineOf[s.key]=s.line));
@@ -55,9 +55,19 @@ test('fixture rows use the existing id format',()=>{const rows=c.rvFixtureRows_(
  test('promotion rule: new line-1 promotion and last-line relegation are ignored',()=>{const f=c.rvForcedLines_(ps,{promo:2,lines:5});assert.ok(!f['q0']&&!f['q1']);assert.ok(!f['q'+(4*T+6)]);assert.equal(f['q'+(T)].line,1);});
 }
 {
- const mk2=(i,l,perf,extra)=>Object.assign({key:'z'+i,name:'Z'+i,previousLine:l,perf,rating:c.rvIndex_(perf,l),played:8,previousAvg:perf},extra||{});
+ const mk2=(i,l,perf,extra)=>Object.assign({key:'z'+i,name:'Z'+i,previousLine:l,perf,rating:c.rvIndex_(perf,l),played:10,previousAvg:perf},extra||{});
  const ps=[mk2(0,2,4,{pinLine:'1'}),mk2(1,2,3,{pinLine:'2'}),mk2(2,3,3,{pinLine:'5'}),mk2(3,3,3)];
  const f=c.rvForcedLines_(ps,{promo:0,lines:5});
  test('expected-line pin forces that line (up, same, down), unpinned players are free',()=>{assert.equal(f.z0.line,1);assert.match(f.z0.why,/up from line 2/);assert.equal(f.z1.line,2);assert.equal(f.z2.line,5);assert.match(f.z2.why,/down from line 3/);assert.ok(!f.z3);});
+}
+{
+ const mk=(i,line,perf,played,x)=>Object.assign({key:'a'+i,name:'A'+i,previousLine:line,perf,rating:c.rvIndex_(perf,line),played,previousAvg:perf,possible:12},x||{});
+ test('attendance: under 6 rubbers is held on the previous line, whatever the results',()=>{const f=c.rvForcedLines_([mk(0,2,5.5,4),mk(1,3,1.5,0)],{promo:2,lines:5});assert.equal(f.a0.line,2);assert.match(f.a0.why,/Held on line 2: played only 4 of 12 possible/);assert.equal(f.a1.line,3);});
+ test('attendance: 6 to 8 rubbers move one line only on clear evidence',()=>{const f=c.rvForcedLines_([mk(0,3,4.8,7),mk(1,3,2.2,8),mk(2,3,3.8,6),mk(3,1,5.5,6),mk(4,5,1.0,6)],{promo:0,lines:5});
+  assert.equal(f.a0.line,2);assert.equal(f.a1.line,4);assert.equal(f.a2.line,3);assert.match(f.a2.why,/not clear enough/);assert.equal(f.a3.line,1);assert.equal(f.a4.line,5);});
+ test('attendance: 9+ rubbers are left to the normal rating and promotion rule; admin pins still win',()=>{const f=c.rvForcedLines_([mk(0,3,5,9),mk(1,3,1.0,4,{pinLine:'2'})],{promo:0,lines:5});assert.ok(!f.a0);assert.equal(f.a1.line,2);});
+ test('ratings: walkover wins are not real rubbers; absent players have no played rubbers',()=>{
+  const r=c.rvRatings_({individuals:[{playerId:'a',player:'A',points:30,played:6,won:6,rf:0,ra:0,lines:{2:6},wo:3,woPts:18},{playerId:'b',player:'B',points:20,played:6,won:3,rf:0,ra:0,lines:{2:6}}]});
+  assert.equal(r[0].played,3);assert.equal(r[0].avg,4);assert.equal(r[0].winPct,100);assert.equal(r[1].played,6);});
 }
 console.log(n+' rollover checks passed');
